@@ -1419,7 +1419,7 @@
       const skin=tint(a.skin,.89),shadow=tint(skin,.54),hair=a.hair;
       const delta=(p.cameraYaw??yaw)-yaw,rest=!(carried||p.cinemaVictim);
       const twist=(em?.kind===3?.74*Math.sin(12*age)*amount:0)+(rest?Math.max(-1.18,Math.min(1.18,Math.atan2(Math.sin(delta),Math.cos(delta)))):0);
-      const tip=rest?Math.max(-.37,Math.min(.33,(p.cameraPitch??0)*.53-.11*body.low-.05*injured+.021*Math.sin(time*2.35+style))):0;
+      const tip=p.cellDeath?-.72*smoothStep(time,.18,1.08):rest?Math.max(-.37,Math.min(.33,(p.cameraPitch??0)*.53-.11*body.low-.05*injured+.021*Math.sin(time*2.35+style))):0;
       const ct=Math.cos(twist),st=Math.sin(twist),cp=Math.cos(tip),sp=Math.sin(tip);
       const turn=([x,dy,dz])=>{
         const vertical=.116+dy,forward=dz*cp-vertical*sp;
@@ -1458,11 +1458,11 @@
       form(0,-.013,.138,.016,.045,.02,skin);
       form(0,-.039,.154,.022,.016,.019,skin);
       cord([[-.036,-.084,.13],[0,-.081,.144],[.036,-.084,.13]],[.003,.008,.003],tint(shadow,.9));
-      const blink=Math.min(1,Math.abs((time+style*.87+.3)%4.13-2.6)*11);
+      const blink=p.cellDeath?1-smoothStep(time,.10,.41):Math.min(1,Math.abs((time+style*.87+.3)%4.13-2.6)*11);
       for(const side of [-1,1]){
         const d=side;
         form(d*.137,-.022,-.01,.023,.042,.024,skin);
-        form(d*.056,.007,.122,.040,.021,.015,shadow);
+        form(d*.056,.007,.122,.040,p.cellDeath?.004+.017*blink:.021,.015,shadow);
         if(blink>.12){
           form(d*.056,.006,.134,.027,.010*blink,.009,[.70,.656,.54]);
           form(d*.056,.007,.141,.011,.011*blink,.006,[.11,.12,.099]);
@@ -1594,7 +1594,11 @@
       const swing=-Math.cos(theta+.19)*weight*(walk?.19:.29);
       const grasp=work?.10*Math.cos(workPhase+side*1.6):0;
       let wrist,elbow;
-      if(p.cinemaVictim){
+      if(p.cellDeath){
+        const slack=smoothStep(time,.12,1.08),jolt=Math.sin(Math.PI*smoothStep(time,0,.32));
+        wrist=[side*(.42+.14*jolt-.15*slack),.82+.21*jolt-.20*slack,.15+.09*slack];
+        elbow=[side*(.33+.10*jolt-.05*slack),1.08+.08*jolt-.11*slack,.01+.13*slack];
+      }else if(p.cinemaVictim){
         const f=p.cinemaVictim,g=f.struggle;
         wrist=[side*(.36-.21*g),.81+.56*g+.15*g*Math.sin(time*9+side),.08+.17*g];
         elbow=[side*(.335+.054*g),1.07+.07*g,.02+.19*g];
@@ -1726,7 +1730,11 @@
     const pose=attackPose(p,p.poseTime??round.time),age=round.time-s.cast;
     const k=pose.type==="lunge"?pose.progress:0,wipe=pose.type==="wipe"?pose.progress:0;
     const cast=s.wrath&&age<.67?1-smoothStep(age,.34,.67):0;
-    const both=film?1:Math.max(s.aim||0,wipe>0?1-smoothStep(wipe,.64,1):0,cast),raised=s.aim*(s.count===4?1:0);
+    const wind=s.mode==="wind"?smoothStep(round.time-s.windAt,0,config.sword.throwTime):0;
+    const grab=s.snatch&&p.carry===s.snatch.id?round.time-s.snatch.at:9;
+    const tearing=1-smoothStep(grab,.29,.62);
+    const overhead=s.count===4?s.aim||0:cast*(1-smoothStep(age,0,.17));
+    const both=film?1:Math.max((s.aim||0)*(1-wind),wipe>0?1-smoothStep(wipe,.64,1):0,cast);
     const roll=.036*Math.sin(time*2.35)+.052*sway;
     const bend=.16+.045*move+.05*k+.23*(p.pickup?p.amount:0)+.33*(p.board?.strike||0);
     const bob=.027*Math.cos(phase*2)*move+Math.sin(time*2.31)*.009;
@@ -1779,8 +1787,8 @@
       ball(W(-.084,2.179,.31),.062,.023,.028,[1,.51,.015],2.65);
       ball(W(-.087,2.179,.335),.013,.035,.01,[1,.92,.45],2.94);
     }
-    let g=first?[.435,1.454,.753]:[.53,1.06+.066*sway,.02-.206*sway],
-        dir=first?[.244,.81,.45]:[.098,-.456,-.888];
+    let g=first?[.507+.022*sway,1.416+.014*move*Math.cos(phase*2),.798]:[.53,1.06+.066*sway,.02-.206*sway],
+        dir=first?[.58,-.71,-.26]:[.098,-.456,-.888];
     if(k>0){
       const swing=smoothStep(k,.13,.98),weight=p.attackMode?smoothStep(k,0,.14):pose.amount;
       g=mix(g,mix([.47,1.78,.57],[-.377,1.235,.814],swing),weight);
@@ -1790,14 +1798,28 @@
       g=mix([-.373+.744*swing,1.44+.082*Math.sin(wipe*9),.825],g,reset);
       dir=mix([-.82+1.66*swing,.29,.45],dir,reset);
     }else if(cast){
-      g=mix(g,[.4-.8*smoothStep(age,0,.32),1.42,.84],cast);
-      dir=mix(dir,[.85-1.78*smoothStep(age,0,.32),.58-1.28*smoothStep(age,0,.32),.46],cast);
+      const swing=smoothStep(age,.015,.29);
+      g=mix(g,mix(first?[.084,2.197,.908]:[.12,2.66,.35],[-.26,1.17,.83],swing),cast);
+      const cut=[.59-.88*swing,Math.cos(swing*2.52),-.19+1.23*Math.sin(swing*2.41)];
+      dir=mix(dir,first?mix([.71,.067,.93],cut,smoothStep(age,0,.12)):cut,cast);
     }else if(s.aim){
-      g=mix(g,[.133+.215*raised,1.49+.039*raised,.89],s.aim);
-      dir=mix(dir,[.32*raised,raised||(first?.082:Math.sin(p.cameraPitch)),1-.7*raised],s.aim);
+      const poseUp=smoothStep(overhead,0,1);
+      const guard=mix([.176,1.54,.78],first?[.084,2.197,.908]:[.15,2.68,.37],poseUp);
+      const forward=mix([0,first?.083:Math.sin(p.cameraPitch),1],first?[.71,.067,.93]:[.68,.49,-.47],poseUp);
+      g=mix(g,guard,s.aim);dir=mix(dir,forward,s.aim);
+      if(s.mode==="wind"){
+        const pull=Math.sin(Math.PI*wind),thrust=smoothStep(wind,.21,1);
+        g=mix(g,[.102,1.647,1.13],thrust);g[0]+=.225*pull;g[1]+=.145*pull;g[2]-=.235*pull;
+        dir=[.08*pull,.086+.195*pull+(first?0:Math.sin(p.cameraPitch)),1];
+      }
     }else if(s.mode!=="hand"){
-      const reach=s.mode==="pull"||s.mode==="back"?1:1-smoothStep(age,.11,.43);
-      g=mix([.509,1.20,.42],[.254,1.734,.96],reach);
+      const call=s.mode==="pull"||s.mode==="back",reach=call?smoothStep(round.time-s.called,0,.13):1-smoothStep(age,.08,.42);
+      g=mix([.509,1.20,.42],call?[.254,1.734,.96]:[.102,1.647,1.13],reach);
+    }
+    if(tearing){
+      const ease=smoothStep(grab,.045,.30);
+      g=mix(g,mix([.112,1.32,.93],[.51,1.70,.57],ease),tearing);
+      dir=mix(dir,[-.17+.59*ease,-.23+.46*ease,.93],tearing);
     }
     if(p.board)g=[.37,1.26-.5*p.board.strike,.64];
     if(p.pickup)g=[.41,1.16+.46*p.amount,.55];
@@ -1811,16 +1833,18 @@
     }
     for(const d of [-1,1]){
       const arm=W(d*(first?.395:.405),first?1.34:1.75,first?.092:.01);
-      const hand=d===1?grip:mix(W(-.477,1.04-.048*sway,.166+.192*sway),vec(grip,axis.map(v=>v*.219)),both);
+      const other=mix(W(-.477,1.04-.048*sway,.166+.192*sway),vec(grip,axis.map(v=>v*.235)),both);
+      const hand=d===1?grip:mix(other,W(-.18,1.12+.48*smoothStep(grab,.12,.42),.63),tearing);
       const elbow=mix(arm,hand,.49);
-      elbow[0]+=cs*.179*d;elbow[2]-=sn*.179*d;elbow[1]-=.167;
+      const wide=.179+.259*overhead;
+      elbow[0]+=cs*wide*d;elbow[2]-=sn*wide*d;elbow[1]+=-.167+(first?.438:.31)*overhead;
       tube([arm,elbow,hand],[.124,.097,.083],coal);
       ball(elbow,.134,.131,.126,plate);
       for(let j=0;j<3;j++)tube([mix(elbow,hand,.09+j*.232),mix(elbow,hand,.4+j*.232)],[.15-j*.013,.113-j*.01],j===1?dusk:plate);
       ball(hand,.103,.119,.122,dusk);
       for(let j=-1;j<3;j++)ball(vec(hand,[0,j*.042,-.067]),.085,.024,.061,plate);
     }
-    if(s.mode==="hand"||film){
+    if(s.mode==="hand"||s.mode==="wind"||film){
       blackthorn(mesh,grip,axis,side,cast?4:s.count,first?.70:1);
       const fling=smoothStep(wipe,.34,.47)*(1-smoothStep(wipe,.47,.71));
       if(fling)for(let i=0;i<11;i++){
@@ -1833,43 +1857,154 @@
   }
   function looseBlade(mesh,round){
     const h=round.players[0],s=h.blade;
-    if(!s||s.mode==="hand")return;
+    if(!s||s.mode==="hand"||s.mode==="wind")return;
     const axis=norm(s.mode==="back"?[s.x-h.x,s.y-1.6-ShiftEngine.floorY(round.terrain,h),s.z-h.z]:
-      s.mode==="land"&&s.y<=.1?[s.vx*.008,-1,s.vz*.008]:[s.vx,s.mode==="fly"?s.vy:-3,s.vz]);
+      s.mode==="land"&&s.impact==="ground"?[s.vx*.008,-1,s.vz*.008]:[s.vx,s.mode==="fly"||s.mode==="land"?s.vy:-3,s.vz]);
     const v=round.players[s.target],pos=v?[v.x,ShiftEngine.floorY(round.terrain,v)+(v.status==="up"?1.07:.23),v.z]:[s.x,s.y,s.z];
-    const g=pos.map((q,i)=>q-axis[i]*(v?1.32:2.13));
+    // Blade + pommel span 2.67 m. Sink 40 percent of that span past impact.
+    const inset=s.mode==="land"?2.21-2.67*.4:v?1.32:2.13;
+    const g=pos.map((q,i)=>q-axis[i]*inset);
     blackthorn(mesh,g,axis,norm([axis[2],0,-axis[0]]),s.count);
-    if(s.mode==="pull"){
-      const tip=[h.x,ShiftEngine.floorY(round.terrain,h)+1.62,h.z];
-      mesh.tube([tip,g],[.016,.03],[.98,.09,.16],1.3,5);
+  }
+  function wraithHands(mesh,r,camera){
+    const h=r.players[0],s=h.blade;
+    if(s?.mode!=="pull")return;
+    const v=r.players[s.target];if(!v)return;
+    const age=(r.effectTime??r.time)-s.called,d=ShiftEngine.dist(h,v)||1;
+    const fx=(h.x-v.x)/d,fz=(h.z-v.z)/d;
+    const level=ShiftEngine.floorY(r.terrain,v)+(v.status==="up"?1.14:.34);
+    const red=[1,.024,.047],core=[1,.265,.182],maroon=[.47,.007,.08];
+    const weight=smoothStep(age,0,.11);
+    for(const sign of [-1,1]){
+      const phase=age*8+sign*1.35;
+      const at=(u,y,f)=>[v.x+fz*sign*u+fx*f,level+y+.043*Math.sin(phase),v.z-fx*sign*u+fz*f];
+      const pull=.1*Math.sin(phase),spread=.18*(1-weight),curl=.04*Math.cos(phase);
+      const wrist=at(.49+spread,-.113,.42+pull),palm=at(.395+spread,.04,.055+pull);
+      const ribbon=(a,b,ra,rb,col,opacity)=>{
+        const along=norm(b.map((v,k)=>v-a[k])),u=norm(cross(along,camera.f)),w=norm(cross(u,along));
+        for(const n of [u,w]){
+          const A=a.map((v,k)=>v+n[k]*ra),B=a.map((v,k)=>v-n[k]*ra);
+          const C=b.map((v,k)=>v+n[k]*rb),D=b.map((v,k)=>v-n[k]*rb);
+          mesh.flat([A,B,C,B,D,C],col,weight*opacity);
+        }
+      };
+      for(let j=0;j<5;j++){
+        let last=wrist;
+        for(let i=1;i<=7;i++){
+          const a=i/7,tip=at(.49+.12*Math.sin(j+phase+a*6),-.12+.11*Math.cos(phase+j*7+a*7)+a*.18,.4+pull+a*Math.min(1.43,d*.44));
+          ribbon(last,tip,.074*(1.16-a),.071*(1-a),j%2?maroon:red,.45*(1-a*.97));last=tip;
+        }
+      }
+      ribbon(wrist,palm,.085,.164,red,.84);
+      for(let j=0;j<4;j++){
+        const y=.206-j*.116;
+        const knuckle=at(.414+spread,y,.082+pull);
+        const mid=at(.335+spread,y+.018,-.133-.043*Math.sin(j));
+        const tip=at(.205+spread+curl,y-.054,-.218+.018*j);
+        ribbon(wrist,knuckle,.031,.047,maroon,.94);
+        ribbon(knuckle,mid,.041,.032,red,.98);ribbon(mid,tip,.031,.012,core,.93);
+        ribbon(tip,at(.158+spread,y-.112,-.173),.018,.001,red,.96);
+      }
+      const thumb=at(.275+spread,-.12,.236+pull);
+      ribbon(wrist,thumb,.064,.048,red,.98);ribbon(thumb,at(.207+spread,.006,.173+pull),.049,.011,core,.96);
     }
   }
   function riftMarks(mesh,r,camera){
-    const deck=r.terrain.house??r.terrain.saloon?.deck;
+    const deck=r.terrain.house??r.terrain.saloon?.deck,H=config.sword.half;
+    const strip=(p,q,v,w,c,alpha)=>mesh.flat([p,q,v,v,q,w],c,alpha);
+    const red=[.98,.034,.079],ember=[1,.36,.175],black=[.035,.004,.028];
     for(const a of r.rifts??[]){
-      const reach=a.length;
+      const reach=a.length,t=(r.effectTime??r.time)-a.at;
       const at=(d,u,level,y=0)=>[a.x+d*a.dx+u*a.dz,.063+level+y,a.z+d*a.dz-u*a.dx];
-      const strip=(p,q,v,w,c,alpha)=>mesh.flat([p,q,v,v,q,w],c,alpha);
-      const levels=deck?[0,deck.lift]:[0];
-      for(const level of levels){
-        for(let i=0;i<reach;i+=1){
-          const j=Math.min(i+1,reach),P=(d,u,y)=>at(d,u,level,y);
-          const [x,,z]=P(i,0);
+      for(const level of deck?[0,deck.lift]:[0]){
+        const P=(d,u,y)=>at(d,u,level,y);
+        for(let i=0;i<reach;i++){
+          const j=Math.min(i+1,reach),[x,,z]=P(i,0);
           if(level&&(x<deck.x0||x>deck.x1||z<deck.z0||z>deck.z1))continue;
           if(Math.hypot(x-camera.eye[0],z-camera.eye[2])>54)continue;
-          const red=[.93,.031,.18],q=.46*Math.sin(i*53),w=.46*Math.sin((i+1)*53);
-          strip(P(i,-2),P(i,2),P(j,-2),P(j,2),[.265,.019,.116],.41);
+          const q=.39*Math.sin(i*53),w=.39*Math.sin((i+1)*53);
+          strip(P(i,-H),P(i,H),P(j,-H),P(j,H),[.265,.019,.116],.41);
           strip(P(i,q),P(i,q+.124),P(j,w),P(j,w+.124),red,.94);
           for(const d of [-1,1]){
-            strip(P(i,2*d),P(i,1.951*d),P(j,2*d),P(j,1.951*d),red,.73);
-            strip(P(i,q),P(i,q+.042),P(j,d*1.72),P(j,d*1.73),red,.74);
+            strip(P(i,H*d),P(i,(H-.051)*d),P(j,H*d),P(j,(H-.051)*d),red,.73);
+            strip(P(i,q),P(i,q+.042),P(j,d*(H-.17)),P(j,d*(H-.16)),red,.74);
           }
-          if(reach<a.end&&j>=reach){
-            strip(P(j,-2),P(j,2),P(j,-2,2.4),P(j,2,2.4),red,.31);
-            for(let k=-8;k<=8;k++)mesh.flat([P(j,k*.25),P(j,k*.25+.1),P(j-.5,k*.24,1.96+.62*Math.sin(k*14+i))],[1,.2,.3],.95);
+        }
+        if(reach>=a.end||!reach)continue;
+        const [x,,z]=P(reach,0);
+        if(level&&(x<deck.x0-H||x>deck.x1+H||z<deck.z0-H||z>deck.z1+H))continue;
+        // A rolling, broken crest. Its leading edge is the damaging plane.
+        const crest=u=>2.1+.44*Math.sin(5*u+t*17)+.24*Math.sin(u*11-t*21)-.32*Math.abs(u);
+        for(let i=0;i<24;i++){
+          const u=H*(i/12-1),v=u+H/12,ha=crest(u),hb=crest(v);
+          const A=P(reach,u,0),B=P(reach,v,0);
+          const C=P(reach-.29,u,ha*.77),D=P(reach-.29,v,hb*.77);
+          const F=P(reach-.09,u,ha),G=P(reach-.09,v,hb);
+          strip(A,B,C,D,black,.95);strip(C,D,F,G,[.45,.006,.056],.92);
+          strip(F,G,P(reach-.17,u,ha+.129),P(reach-.17,v,hb+.129),red,.97);
+          strip(P(reach+.01,u,.012),P(reach+.01,v,.012),P(reach-.035,u,.41),P(reach-.035,v,.41),red,.87);
+          const k=.48+.41*Math.sin(t*23+i*43),tail=Math.min(reach,1.08+2.35*k);
+          mesh.flat([A,B,P(reach-.19,v,ha*k+.38)],i%2?red:ember,.67);
+          mesh.flat([C,D,P(reach-tail,u,hb*.76+.43*k)],i%3?black:red,.87);
+          mesh.flat([F,G,P(reach-tail*.5,u,ha+.92*k)],i%2?red:black,.79);
+          for(let n=0;n<3;n++){
+            const phase=(t*2.7+.13*i+.37*n)%1,b=reach-phase*3.1,y=.26+(n+.64)*k+phase;
+            mesh.flat([P(b,u,y),P(b,v,y+.06),P(b-.5,u,y+.21)],n===0?ember:red,.89*(1-phase));
           }
         }
       }
+    }
+  }
+  function princeGuide(mesh,r,p,camera,time){
+    const E=ShiftEngine,H=config.sword.half,red=[1,.064,.23],ice=[1,.91,.72],pink=[1,.14,.47];
+    const quad=(a,b,c,d,col,alpha)=>mesh.flat([a,b,c,c,b,d],col,alpha);
+    const bias=(a,u,v=0)=>a.map((q,i)=>q+u*camera.r[i]+v*camera.u[i]);
+    if(p.blade.count===4){
+      const a=E.riftAxis(r,p,p.yaw);
+      const P=(d,x,lift=0)=>[a.x+d*a.dx+x*a.dz,E.floorY(r.terrain,p)+.11+lift,a.z+d*a.dz-x*a.dx];
+      const flow=time*6%4;
+      for(let d=0;d<a.end;d+=2){
+        const e=Math.min(d+2,a.end);
+        quad(P(d,-H),P(d,H),P(e,-H),P(e,H),red,.123);
+        for(const s of [-1,1]){
+          quad(P(d,s*H),P(d,s*(H-.092)),P(e,s*H),P(e,s*(H-.092)),pink,.98);
+          quad(P(d,s*H),P(d,s*(H-.025)),P(e,s*H),P(e,s*(H-.025)),ice,1);
+        }
+      }
+      for(let d=flow;d+.77<a.end;d+=4){
+        for(const sign of [-1,1])quad(P(d,.64*sign),P(d+.163,.64*sign),P(d+.61,0),P(d+.77,0),ice,.86);
+      }
+      quad(P(a.end,-H),P(a.end,H),P(a.end,-H,.5),P(a.end,H,.5),red,.97);
+      return;
+    }
+    const {points,kind}=E.swordPath(r,p,p.yaw,p.cameraPitch);
+    const tip=points.at(-1),d=Math.hypot(...tip.map((v,k)=>v-camera.eye[k]));
+    const hit=kind==="victim",col=hit?red:[1,.62,.089];
+    const draw=(a,b,w,c,alpha)=>quad(bias(a,w),bias(a,-w),bias(b,w),bias(b,-w),c,alpha);
+    for(let i=1;i<points.length;i++){
+      const a=points[i-1],b=points[i],w=.001+.0018*i;
+      if(i===1&&points.length>2){
+        const origin=a.map((v,k)=>v+.34*(b[k]-v));
+        draw(origin,b,.0025,col,.83);
+        continue;
+      }
+      draw(a,b,w*1.72,[.15,.016,.047],.69);
+      draw(a,b,w,col,.98);draw(a,b,w*.34,ice,.97);
+      if(i%3===0){
+        const k=.014+i*.007;
+        for(const side of [-1,1])quad(bias(a,k*side),bias(a,.6*k*side),bias(b,k*side),bias(b,.6*k*side),ice,.92);
+      }
+    }
+    const radius=Math.min(.54,Math.max(.036,d*.023));
+    const marker=(i,k)=>bias(tip,Math.cos(i*Math.PI/16)*radius*k,Math.sin(i*Math.PI/16)*radius*k);
+    for(let i=0;i<32;i++){
+      quad(marker(i,.76),marker(i,1.19),marker(i+1,.76),marker(i+1,1.19),[.08,.005,.033],.7);
+      quad(marker(i,.84),marker(i,1.08),marker(i+1,.84),marker(i+1,1.08),col,1);
+      const f=1.28+.18*Math.sin(time*6);
+      if(i%8===0)mesh.flat([marker(i-1,f),marker(i,.57),marker(i+1,f)],ice,1);
+    }
+    if(["ground","floor","gallery"].includes(kind)){
+      mesh.ring(tip[0],tip[1]+.045,tip[2],.42,.42,0,col,.98,28);
     }
   }
   function requiem(mesh,f){
@@ -1887,7 +2022,13 @@
     }
   }
   function model(mesh,p,time,round){
-    if(["out","escaped"].includes(p.status))return;
+    if(["out","escaped"].includes(p.status)&&!p.cellDeath)return;
+    const death=p.cellDeath;
+    if(death){
+      const age=round.deathView?.id===p.id?round.deathView.age:Math.max(0,round.time-death.at);
+      time=Math.min(age,1.35);
+      p={...p,poseTime:time,yaw:Math.PI,cameraYaw:Math.PI,cameraPitch:-.46*smoothStep(time,.18,1.25),gaitBlend:0};
+    }
     const hunter=p.id===0;
     if(hunter&&p.killer==="prince"){princeModel(mesh,p,time,round);return;}
     if(hunter&&p.killer==="prototype"){prototypeModel(mesh,p,time,round);return;}
@@ -1938,6 +2079,24 @@
         const roll=.45*Math.sin(Math.PI*l),fwd=.95-h;
         return [ox+a*x+b*(fwd*Math.cos(roll)+z*Math.sin(roll)),rise+z*Math.cos(roll)-fwd*Math.sin(roll),oz+a*(fwd*Math.cos(roll)+z*Math.sin(roll))-b*x];
       }
+      if(death){
+        const slump=smoothStep(time,.16,1.25),head=smoothStep(h,.91,1.41);
+        const recoil=Math.sin(Math.PI*smoothStep(time,0,.34));
+        return [p.x-x+.085*head*slump,y+h+.39+.075*recoil-(.13+.057*head)*slump,
+          p.z+.28-z+.085*recoil-(.055+.125*head)*slump];
+      }
+      const grab=carrier?.blade?.snatch;
+      if(grab?.id===p.id){
+        const u=smoothStep(round.time-grab.at,.04,.5);
+        if(u<1){
+          const a=Math.PI*.5*(grab.down?1:u),depth=(.95-h)*Math.sin(a)+z*Math.cos(a);
+          const space=p.liftView?Math.sin(Math.PI*u):0;
+          const height=(h-.95)*Math.cos(a)+z*Math.sin(a),side=x+.55*u+.42*space;
+          return [grab.x+(p.x-grab.x)*u+cs*side+sn*(depth+.34*space),
+            grab.y+(grab.down?.25:.95)*(1-u)+(y-grab.y+1.50)*u+height+.12*Math.sin(Math.PI*u)-.38*space,
+            grab.z+(p.z-grab.z)*u+cs*(depth+.34*space)-sn*side];
+        }
+      }
       if(carried){[h,z]=[z+1.50+.041*Math.sin(time*9),-h+.95];x+=.55+.035*Math.sin(time*4.5);}
       else if(body&&!prone){
         const upper=Math.max(0,h-.63);
@@ -1949,7 +2108,7 @@
         z-=x*upper*weight*Math.cos(phase)*.25;
         }
         x+=upper*body.air*(body.vault?.fast?.135:.076);
-        if(p.status==="held"){h+=.067+.022*Math.sin(time*3.1);z-=.064*upper;}
+        if(p.status==="held"){h+=.23+.022*Math.sin(time*3.1);z-=.064*upper;}
       }
       return [p.x+cs*x+sn*z,y+h+(body?.levitation??0)+bob,p.z+cs*z-sn*x];
     };
@@ -2281,10 +2440,10 @@
       if(p.id!==player?.id&&(distance>60||depth< -2.7||side>Math.max(0,depth)*camera.aspect/camera.s+3.1))continue;
       mesh.detail=distance>24?5:distance>9?7:distance>4?9:11;
       const begin=mesh.length;
-      const liftView=player?.id===0&&player.pickup?.id===p.id;
+      const liftView=player?.id===0&&(player.pickup?.id===p.id||player.blade?.snatch?.id===p.id);
       model(mesh,liftView?{...p,liftView:true}:p,time,round);
       // Mark only the local avatar. Nearby walls and other players remain opaque.
-      if(p.id===player?.id&&p.id&&distance<1.42)
+      if(p.id===player?.id&&p.id&&!p.cellDeath&&distance<1.42)
         for(let k=begin+10;k<mesh.length;k+=vertexSize)mesh.buffer[k]=-1;
       if(player&&p.webbed&&distance<23&&["up","down"].includes(p.status))webBadge(mesh,camera,p,ShiftEngine.floorY(terrain,p),time);
     }
@@ -2788,9 +2947,22 @@
       const motherPoint=aimingMother?ShiftEngine.motherTarget(round,player,look.yaw,look.pitch):null;
       let eye,target,motherAimCamera=look;
       if(film){({eye,target}=film.camera);}
+      else if(round.deathView&&player){
+        const base=ShiftEngine.floorY(round.terrain,player),u=smoothStep(round.deathView.age,0,2.4);
+        const origin={x:player.x,y:base+1.34,z:player.z-.81};
+        const end={x:player.x+.22,y:origin.y+.10,z:player.z-2.55+.58*u};
+        const free=ShiftEngine.cameraClearance(round,origin,end,.12);
+        eye=[origin.x+.22*free,origin.y+.10*free,origin.z+(end.z-origin.z)*free];
+        target=[player.x,base+1.32-.09*u,player.z+.22];
+      }
       else if(player){
         const baseY=ShiftEngine.floorY(round.terrain,player)+ShiftEngine.skillLift(player);
         let yaw=look.yaw,pitch=look.pitch;
+        if(!player.id&&player.blade?.snatch&&player.carry===player.blade.snatch.id){
+          const age=round.time-player.blade.snatch.at;
+          pitch-=.23*smoothStep(age,0,.13)*(1-smoothStep(age,.22,.52));
+          player={...player,cameraPitch:pitch};
+        }
         if(!player.id&&player.pickup){
           const t=player.amount,lock=smoothStep(t,0,.17)*(1-smoothStep(t,.78,1));
           const delta=player.pickup.yaw-yaw;
@@ -2905,6 +3077,7 @@
         const marks=markMesh;marks.reset();groundMarks(marks,round,eye);
         relaySparks(marks,round,camera);
         atmosphere(marks,round,camera,practicalLights,time);
+        if(round.players[0].blade?.mode==="pull")wraithHands(marks,round,camera);
         if(round.rifts?.length)riftMarks(marks,round,camera);
         if(round.terrain.map==="west")blowingSand(marks,round,camera,time);
         const help=player?.id===viewerId&&ShiftEngine.combatAidTarget(round,player);
@@ -2927,6 +3100,12 @@
         gl.bindBuffer(gl.ARRAY_BUFFER,markBuffer);
         gl.bufferData(gl.ARRAY_BUFFER,marks.values,gl.DYNAMIC_DRAW);
         if(marks.length)draw(markBuffer,marks.length);
+        if(viewerId===0&&player?.blade?.aim>0&&!film&&player.blindUntil<=round.time){
+          marks.reset();princeGuide(marks,round,player,camera,time);
+          gl.disable(gl.DEPTH_TEST);
+          gl.bufferData(gl.ARRAY_BUFFER,marks.values,gl.DYNAMIC_DRAW);
+          draw(markBuffer,marks.length);gl.enable(gl.DEPTH_TEST);
+        }
         gl.depthMask(true);gl.disable(gl.BLEND);gl.uniform1f(uniform.uMarkPass,0);
       }
       if(viewerId===0&&player?.id===0&&!film){

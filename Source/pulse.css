@@ -108,3 +108,6 @@
 #dispatch span{max-width:52vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #hud:has(#dispatch:not(:empty)) #notice{display:none}
 @keyframes snapIn{0%{translate:45px;opacity:0}6%,88%{translate:0;opacity:1}100%{translate:-20px;opacity:0}}
+
+#lastLight {position:fixed;inset:0;pointer-events:none;background:rgba(0,0,0,var(--black))}
+#lastLight::after {content:"";position:absolute;inset:0;background:radial-gradient(ellipse,#0000 18%,#050002 76%);opacity:var(--vignette)}

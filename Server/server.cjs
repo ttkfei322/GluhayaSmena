@@ -123,6 +123,14 @@ async function request(req,res){
     res.writeHead(200,{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-cache","X-Content-Type-Options":"nosniff"});
     res.end(page);return;
   }
+  if(req.method==="GET"&&address.pathname==="/prince-chase.wav"){
+    // The Windows host shares its solo client's soundtrack. Standalone hosts use their own copy.
+    const file=[path.join(__dirname,"prince-chase.wav"),path.join(__dirname,"..","Data","prince-chase.wav")].find(p=>fs.existsSync(p));
+    if(!file){res.writeHead(204,{"Cache-Control":"no-store"});res.end();return;}
+    res.writeHead(200,{"Content-Type":"audio/wav","Cache-Control":"private, no-cache","X-Content-Type-Options":"nosniff"});
+    const stream=fs.createReadStream(file);
+    stream.on("error",()=>res.destroy());stream.pipe(res);return;
+  }
   if(req.method==="GET"&&address.pathname==="/api/status"){
     json(res,200,{game:"willows-whisper"});return;
   }

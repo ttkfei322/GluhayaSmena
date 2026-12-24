@@ -15,8 +15,10 @@ for(const hz of [30,60,120]){
  const r=arena(),[h,v]=r.players,b=h.blade;
  tick(r,hz,{move:1},hz);near(h.z,36.6);
  tick(r,hz,{aim:true,move:1},hz);near(h.z,36.6+4.6*.85);
- tick(r,1,{aim:true,confirmPress:1},hz);A.equal(b.mode,"fly");
- tick(r,hz,{strikePress:1,move:1},hz);A.equal(b.mode,"land");A(!h.attackTime);near(b.z,36.6+4.6*.85+10,.01);
+ const path=E.swordPath(r,h);near(path.points.at(-1)[2],h.z+12);
+ tick(r,1,{aim:true,confirmPress:1},hz);A.equal(b.mode,"wind");
+ tick(r,Math.ceil(hz*.18),{},hz);A.equal(b.mode,"fly");near(Math.hypot(b.vx,b.vz),25);
+ tick(r,hz,{strikePress:1,move:1},hz);A.equal(b.mode,"land");A(!h.attackTime);near(b.z,36.6+4.6*.85+12,.01);
  tick(r,1,{crouch:true},hz);A.equal(b.mode,"land");
  tick(r,hz*3,{},hz);tick(r,1,{crouch:true},hz);
  A.equal(b.mode,"back");const {x,y,z}=b;tick(r,1,{},hz);near(Math.hypot(x-b.x,y-b.y,z-b.z),25/hz);
@@ -27,28 +29,28 @@ for(const hz of [30,60,120]){
  const r=arena(),[h,v]=r.players,b=h.blade;
  for(let i=1;i<=4;i++){
    Object.assign(v,{hp:2,x:52,z:41,boostUntil:0});
-   tick(r,54,{aim:true,confirmPress:i});
+   tick(r,79,{aim:true,confirmPress:i});
    A.equal(v.hp,1);A.equal(b.mode,"stuck");A.equal(b.count,i);A(E.boundVictim(r,v));
-   tick(r,230);tick(r,1,{crouch:true});
-   A.equal(b.mode,"pull");near(v.z,41-4/60);
-   tick(r,119);near(v.z,33);tick(r,20);A.equal(b.mode,"hand");
+   tick(r,232);tick(r,1,{crouch:true});
+   A.equal(b.mode,"pull");near(v.z,41-1.5/60);
+   tick(r,119);near(v.z,38);tick(r,23);A.equal(b.mode,"hand");
  }
  A.equal(r.events.filter(e=>e.type==="steel").length,1);
  tick(r,33,{aim:true});near(b.lift,4);
  tick(r,1,{aim:true,confirmPress:5});A.equal(b.count,0);A.equal(r.rifts.length,1);
  tick(r,160);near(b.lift,0);A.equal(v.status,"down");
- console.log("4 throws, each pulls 8 m, full charge and descent OK");
+ console.log("4 throws, each pulls 3 m, full charge and descent OK");
 }
 {
  const r=arena("house"),[h,a,b,c,d]=r.players;
  h.blade.count=4;Object.assign(h,{x:52,z:26});
- Object.assign(a,{x:50,z:45});Object.assign(b,{x:54,z:56,level:1,elevation:3.2});
- Object.assign(c,{x:54.01,z:48});Object.assign(d,{x:49.99,z:48});
+ Object.assign(a,{x:50.5,z:45});Object.assign(b,{x:53.5,z:56,level:1,elevation:3.2});
+ Object.assign(c,{x:53.51,z:48});Object.assign(d,{x:50.49,z:48});
  tick(r,60,{aim:true});A(h.blade.lift>0&&h.blade.lift+1.77<3.2);
  tick(r,30,{aim:true,confirmPress:1});near(r.rifts[0].length,17.5);
  A.equal(a.hp,2);tick(r,31);A.equal(a.hp,0);A.equal(b.hp,0);A.equal(c.hp,2);A.equal(d.hp,2);
  tick(r,1000);c.x=52;tick(r,1);A.equal(c.hp,2);A(E.inRift(E.view(r),c));A(!E.inRift(r,d));
- console.log("4 m width, front 35 m/s, two floors, permanent reveal OK");
+ console.log("3 m width, front 35 m/s, two floors, permanent reveal OK");
 }
 {
  const r=arena(),[h,v]=r.players;
@@ -65,7 +67,7 @@ for(const hz of [30,60,120]){
  A.equal(h.blade.count,3);A.equal(v.hp,1);A.equal(h.recovery.type,"wipe");
  A.equal(r.events.filter(e=>e.type==="steel").length,0);
  tick(r,124);Object.assign(v,{x:h.x,z:h.z+6});
- tick(r,60,{aim:true,confirmPress:1});
+ tick(r,68,{aim:true,confirmPress:1});
  A.equal(v.hp,0);A.equal(h.blade.count,4);A.equal(r.events.filter(e=>e.type==="steel").length,1);
  console.log("75% + melee = 75%, then throw = 100% OK");
 }
@@ -102,3 +104,40 @@ require("../Source/audio.js");
  h.open=false;fx.hatchAudio(r,v,0);A(!fx.hatch);
  console.log("16 m hatch, proximity and cleanup OK");
 }
+
+for (const kind of ["close","down","wall","floor","moving"]){
+ const r=arena(),[h,v]=r.players,s=h.blade;
+ v.x=h.x;v.z=h.z+(kind==="moving"?6:kind==="wall"?1.4:2.75);
+ Object.assign(s,{mode:"stuck",target:1,ready:0,vy:0,vz:13,vx:0,count:1});
+ v.hp=1;
+ if(kind==="down")Object.assign(v,{hp:0,status:"down",bleed:88});
+ if(kind==="wall")r.terrain.walls.push({x:52,z:32.7,w:3,d:.5,h:3,kind:"wall"});
+ if(kind==="floor")Object.assign(v,{level:1,elevation:3.2});
+ const z=h.z;
+ tick(r,30,{crouch:true,move:kind==="moving"?1:0});
+ if(kind==="moving"){near(h.z,z+1.9);near(v.z,z+6-.75)}
+ tick(r,100,{move:kind==="moving"?1:0});
+ if(kind==="wall"||kind==="floor"){A.equal(h.carry,null);A.notEqual(v.status,"carried");continue}
+ A.equal(h.carry,1);A.equal(v.status,"carried");A.equal(s.mode,"hand");A.equal(s.count,1);A.equal(s.target,null);
+ A.equal(E.view(r).players[0].carry,1);A.equal(r.events.filter(e=>e.type==="carry").length,1);
+}
+console.log("Auto carry OK, incl. no grabs through walls and floors");
+for(const pitch of [-.35,0,.26,.45]){
+ const r=arena(),[h]=r.players;
+ const cmd={aim:true,pitch,yaw:-.31,confirmPress:1};
+ const path=E.swordPath(r,h,cmd.yaw,pitch);
+ tick(r,320,cmd);
+ const [x,y,z]=path.points.at(-1);
+ A.equal(h.blade.mode,"land");near(h.blade.x,x,.003);near(h.blade.z,z,.003);near(h.blade.y,y,.003);
+}
+for(const mode of ["expire","third","all"]){
+ const r=arena(),[h,v]=r.players;
+ const post=r.terrain.posts[0];
+ Object.assign(v,{...post,status:"held",detention:.005,post:0});
+ if(mode==="third"){Object.assign(h,{...post,carry:1});Object.assign(v,{status:"carried",stages:2,post:null});}
+ if(mode==="all")r.players.slice(2).forEach((a,i)=>Object.assign(a,{status:"held",post:i+1,detention:60}));
+ tick(r,35,{use:mode==="third"});
+ A.equal(E.view(r).players[1].cellDeath.post,0);
+ if(mode==="all")A.equal(r.result.reason,"isolation");else A.equal(v.status,"out");
+}
+console.log("Ballistic preview, timeout, third isolation, final isolation OK");

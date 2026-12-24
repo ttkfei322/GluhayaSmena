@@ -4,6 +4,7 @@
   const mapSource=typeof module==="object"&&module.exports?require("./terrain.js"):root.ShiftTerrain;
   const {width,depth,generate,surface}=mapSource;
   const config=Object.freeze({
+    sword:Object.freeze({speed:25,range:12,height:1.65,throwTime:.18,pull:1.5,pullTime:2,hunt:3.8,grab:.86,half:1.5,wave:35}),
     width,depth, relayBase:Object.freeze({w:1.85,d:1.6}),survivorSpeed:4, get hunterSpeed(){return this.survivorSpeed*1.15;}, walkSpeed:2.2,
     pulseWindup:.8,pulseWindupSpeed:.80,pulseSpeed:18, pulseDuration:13.2/18, pulseCooldown:10, pulseRange:20, followupWindow:1.5, followupDistance:8, rocketSpeed:60,rocketCooldown:8,abilitySlowTime:1,abilitySlowFactor:.80,
     mother:Object.freeze({speed:4.4,prepareSpeed:3.8,wallRange:15,cooldown:6,wallPrepare:1,wallFlight:.32,dropRange:18,dropPrepare:.30,dropFlight:.50,radius:3,webSpeed:.95,brushSpeed:3.7,webTime:5,eye:.94}),
@@ -359,6 +360,7 @@
       if(p.recovery?.type==="barrelShake"||p.recovery?.type==="clawWipe")speed*=config.abilityHitSpeedFactor;
       else speed=config.survivorSpeed*config.wipeSpeedFactor;
     }
+    else if(p.blade?.mode==="pull")speed=config.sword.hunt;
     else if(p.blade&&(p.blade.aim||p.blade.rest>time)){
       const s=p.blade;
       speed*=s.aim?(s.count===4?.5:.85):s.wrath?1-.25*Math.min(2,s.rest-time):.85;
@@ -427,7 +429,7 @@
       !p.mother?.charge&&!p.pulseCharge&&p.wipeUntil<=round.time&&sameLevel(p,round.hatch)&&sameHeight(round,p,round.hatch)&&
       dist(p,round.hatch)<1.53&&line(p,round.hatch,solid))
       return p.id?{type:"hatchExit",i:0,label:"Сбежать через люк",hold:0}:{type:"shutHatch",i:0,label:"Закрыть люк",hold:.85};
-    if(!mobile(p)||droppingPallet(round,p)||p.stun>0||p.vault||p.perkTravel||p.mother?.perch||p.mother?.flight||p.mother?.charge>0||p.blade?.aim||p.blade?.lift||p.wipeUntil>round.time||p.pulseCharge>0||p.fall>0)return null;
+    if(!mobile(p)||droppingPallet(round,p)||p.stun>0||p.vault||p.perkTravel||p.mother?.perch||p.mother?.flight||p.mother?.charge>0||p.blade?.aim||p.blade?.lift||p.blade?.mode==="pull"||p.wipeUntil>round.time||p.pulseCharge>0||p.fall>0)return null;
     const at=(items,range,filter=()=>true)=>nearest(p,items,range,(e,i)=>filter(e,i)&&sameLevel(p,e)&&line(p,e,solid,e));
     const action=(item,type,label,hold=0)=>item&&({i:item.i,type,label,hold});
     if(p.id===0){
@@ -480,7 +482,12 @@
     Object.assign(p,{status:"up",hp:1,detention:0,post:null,aid:0,invulnerable:4.5});
     event(round,"rescue",{a:p.id});
   }
+  function markCellDeath(round,p,post){
+    p.cellDeath={at:round.time,post};p.yaw=p.cameraYaw=Math.PI;
+    p.gaitBlend=0;p.gesture=null;p.webbed=false;p.vault=null;p.crouch=0;
+  }
   function out(round,p){
+    if(p.status==="held"&&p.post!=null)markCellDeath(round,p,p.post);
     Object.assign(p,{status:"out",post:null,aid:0,action:"",amount:0});
     event(round,"out",{a:p.id});
   }
@@ -710,10 +717,14 @@
     const enter=Math.max(t,Math.min(first,last));
     return enter<=Math.min(1,Math.max(first,last))?enter:null;
   }
-  function shotContact(round,a,b,survivors,ignoreWall=null){
+  function shotGeometry(round){
+    const {windows,pallets}=round.terrain;
+    return wallFragments(round).draw.concat(windows,pallets.filter((_,i)=>round.pallets[i]==="fallen"));
+  }
+  function shotContact(round,a,b,survivors,ignoreWall=null,geometry=null){
     let contact=Infinity,wallHit=null,victimHit=null,kind="";
     const terrain=round.terrain,{windows,pallets}=terrain;
-    const solid=wallFragments(round).draw.concat(windows,pallets.filter((_,i)=>round.pallets[i]==="fallen"));
+    const solid=geometry??shotGeometry(round);
     const at=(t)=>({x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:a.z+(b.z-a.z)*t});
     if(deckOf(terrain)&&Math.abs(b.y-a.y)>.00001){
       const house=deckOf(terrain),t=(house.lift-a.y)/(b.y-a.y),p=at(t);
@@ -721,6 +732,7 @@
         !deckOpenings(round).some(o=>inside(p.x,p.z,o))){contact=t;kind=terrain.house?"floor":"gallery";}
     }
     for(const wall of solid){
+      if(Math.abs(wall.x-a.x)>wall.w*.5+Math.abs(b.x-a.x)+.081||Math.abs(wall.z-a.z)>wall.d*.5+Math.abs(b.z-a.z)+.081)continue;
       if(ignoreWall!==null&&(wall===terrain.walls[ignoreWall]||wall.sourceIndex===ignoreWall))continue;
       const first=segmentEntry(a,b,wall,.08);
       if(first===null||first>=contact)continue;
@@ -1298,7 +1310,9 @@
       if(has(p,"tokens"))p.perk.tokens++;
       if(has(p,"blastModule"))p.perk.blastUntil=round.time+45;
       event(round,"isolate",{i,level:posts[i].level??0,a:captive.id,x:posts[i].x,z:posts[i].z});
-      if(captive.stages>=config.maxIsolations)out(round,captive);
+      for(const dead of round.players)if(dead.cellDeath?.post===i)dead.cellDeath=null;
+      captive.yaw=captive.cameraYaw=Math.PI;
+      if(captive.stages>=config.maxIsolations){markCellDeath(round,captive,i);out(round,captive);}
       else{
         captive.status="held";captive.post=i;captive.detention=config.detentionTime;
         event(round,"hold",{a:captive.id});
@@ -1702,10 +1716,10 @@
     }
     if(p.blade){
       input.aim=p.blade.mode==="hand"&&!!original.id&&mobile(original)&&round.time>6&&
-        (p.blade.count===4||dist(p,original)<10.3&&(dist(p,original)>3.25||p.blade.aim)&&sameHeight(round,p,original)&&line(p,original,solid));
+        (p.blade.count===4||dist(p,original)<12.4&&(dist(p,original)>3.25||p.blade.aim)&&sameHeight(round,p,original)&&line(p,original,solid));
       if(input.aim){
         input.yaw=Math.atan2(original.x-p.x,original.z-p.z);
-        input.pitch=Math.atan2(.0165*dist(p,original)**2-.58,dist(p,original));
+        input.pitch=Math.atan2(config.sword.height*(dist(p,original)/config.sword.range)**2-.58,dist(p,original));
         input.hit=false;
       }
     }
@@ -1778,7 +1792,7 @@
   function inRift(r,p){
     return (r.rifts??[]).some(a=>{
       const x=p.x-a.x,z=p.z-a.z,u=x*a.dx+z*a.dz;
-      return u>=0&&u<=a.length&&Math.abs(x*a.dz-z*a.dx)<=2;
+      return u>=0&&u<=a.length&&Math.abs(x*a.dz-z*a.dx)<=config.sword.half+1e-8;
     });
   }
   function princeLift(r,h){
@@ -1786,12 +1800,66 @@
     return deck&&houseDeck(r,h.x,h.z)&&floorY(r.terrain,h)<deck.lift-.1?
       Math.max(0,deck.lift-floorY(r.terrain,h)-2.87):4;
   }
+  function riftAxis(r,h,yaw=h.yaw){
+    const dx=Math.sin(yaw),dz=Math.cos(yaw),house=r.terrain.house;
+    const limit=(v,d,lo,hi)=>Math.abs(d)<1e-7?Infinity:((d>0?hi:lo)-v)/d;
+    const end=Math.min(limit(h.x,dx,house?21:0,house?83:width),limit(h.z,dz,house?6:0,house?78:depth));
+    return {x:h.x,z:h.z,dx,dz,end:Math.max(0,end)};
+  }
+  function swordStart(r,h,yaw=h.yaw,pitch=h.cameraPitch){
+    const v=shotVec(yaw,clamp(pitch??0,-.49,.50)),speed=config.sword.speed;
+    return {x:h.x,z:h.z,y:floorY(r.terrain,h)+config.sword.height,vx:speed*v.dx,vy:speed*v.dy,vz:speed*v.dz};
+  }
+  // One ballistic integrator for the server and the local aiming guide.
+  function swordStep(r,s,dt,geometry){
+    const {speed,range,height}=config.sword,g=2*height*(speed/range)**2;
+    const ground=(s.vy+Math.sqrt(s.vy*s.vy+2*g*Math.max(0,s.y)))/g;
+    const span=Math.min(dt,ground);
+    const b={x:s.x+s.vx*span,z:s.z+s.vz*span,y:ground<=dt?0:s.y+s.vy*span-.5*g*span*span};
+    const hit=shotContact(r,s,b,true,null,geometry),point=hit??b;
+    s.vy-=g*span*(hit?.t??1);
+    s.x=point.x;s.z=point.z;s.y=point.y;
+    if(hit)return hit;
+    if(ground<=dt||s.x<0||s.z<0||s.x>width||s.z>depth)return {kind:"ground"};
+    return null;
+  }
+  function swordPath(r,h,yaw=h.yaw,pitch=h.cameraPitch){
+    const s=swordStart(r,h,yaw,pitch),points=[[s.x,s.y,s.z]],geometry=shotGeometry(r);
+    let hit=null;
+    for(let i=0;i<165&&!hit;i++){
+      hit=swordStep(r,s,1/30,geometry);
+      points.push([s.x,s.y,s.z]);
+    }
+    return {points,kind:hit?.kind};
+  }
+  function seize(r,h,v){
+    const s=h.blade;
+    if(h.stun||h.blindUntil>r.time||h.pickup||h.carry!==null||h.fall||h.vault||h.perkTravel||
+       dist(h,v)>config.sword.grab||!sameLevel(h,v)||Math.abs(floorY(r.terrain,h)-floorY(r.terrain,v))>.64||
+       blockedAttack(h,v,obstacles(r,floorLevel(h))))return false;
+    s.snatch={id:v.id,at:r.time,x:v.x,y:floorY(r.terrain,v),z:v.z,down:v.status==="down"};
+    Object.assign(s,{mode:"hand",target:null,caught:r.time});
+    Object.assign(h,{carry:v.id,action:"",amount:0,executionTarget:null,executionCharge:0});
+    Object.assign(v,{status:"carried",hp:0,action:"",amount:0,aid:0,stair:null,fall:0,boostUntil:0,
+      struggle:0,gesture:null,crouch:0,running:false,webBrushing:false,webClear:0,gaitBlend:0});
+    event(r,"carry",{a:v.id,prince:true});
+    return true;
+  }
   function princeInput(r,h,input,confirm,released,dt){
     const s=h.blade,t=r.time;
     const free=!h.stun&&!h.attackMode&&!h.vault&&!h.pickup&&!h.perkTravel&&h.carry===null&&!h.fall&&t>=h.wipeUntil&&h.cooldown<=0;
     const call=input.recallPress>(s.recallPress??0)||input.crouch&&!s.ctrl||h.bot;
     s.recallPress=Math.max(s.recallPress??0,input.recallPress??0);
     s.ctrl=!!input.crouch;
+    if(s.mode==="wind"){
+      if(h.stun||h.carry!==null||h.pickup||h.vault||h.perkTravel){
+        s.mode="hand";s.aim=0;s.queued=false;h.chargeMode="";
+      }else if(t-s.windAt>=config.sword.throwTime-1e-8){
+        Object.assign(s,swordStart(r,h),{mode:"fly",ready:t+4,cast:t,wrath:false,rest:t+1,aim:0});
+        h.chargeMode="";event(r,"throwBlade");
+      }
+      return;
+    }
     if(free&&call&&t+1e-7>=s.ready&&["land","stuck"].includes(s.mode)){
       s.mode=s.target?"pull":"back";s.called=t;
       event(r,"recall");
@@ -1802,19 +1870,13 @@
       s.queued||=confirm||h.bot;
       if(rage)s.lift=princeLift(r,h)*s.aim;
       if(s.queued&&s.aim>.9999){
-        const dx=Math.sin(h.yaw),dz=Math.cos(h.yaw);
-        s.cast=t;s.wrath=rage;s.rest=t+(rage?2:1);
         if(rage){
-          const room=r.terrain.house;
-          const limit=(v,d,lo,hi)=>Math.abs(d)<1e-7?Infinity:((d>0?hi:lo)-v)/d;
-          const end=Math.min(limit(h.x,dx,room?21:0,room?83:width),limit(h.z,dz,room?6:0,room?78:depth));
-          r.rifts.push({x:h.x,z:h.z,dx,dz,at:t,length:0,end,hits:0});
-          s.count=0;event(r,"wrath");
+          Object.assign(s,{cast:t,wrath:true,rest:t+2,count:0});
+          r.rifts.push({...riftAxis(r,h),at:t,length:0,hits:0});
+          event(r,"wrath");
         }else{
-          const v=shotVec(h.yaw,h.cameraPitch);
-          Object.assign(s,{mode:"fly",ready:t+4,x:h.x,z:h.z,y:floorY(r.terrain,h)+1.65,
-            vx:18*v.dx,vy:18*v.dy,vz:18*v.dz});
-          event(r,"throwBlade");
+          Object.assign(s,{mode:"wind",windAt:t,queued:false,aim:1});
+          return;
         }
       }else return;
     }
@@ -1823,20 +1885,17 @@
   function advancePrince(r,dt){
     const h=r.players[0],s=h.blade,t=r.time;
     if(!s)return;
+    if(s.snatch&&(h.carry!==s.snatch.id||t-s.snatch.at>1))s.snatch=null;
     if(!s.aim&&!(s.wrath&&t-s.cast<.23))s.lift=Math.max(0,s.lift-dt*9);
     if(s.lift>0)s.lift=Math.min(s.lift,princeLift(r,h));
     if(s.mode==="fly"){
-      // y(d)=1.65*(1-(d/10)^2) at zero pitch. Integrate with constant acceleration.
-      const g=2*1.65*18*18/100;
-      const b={x:s.x+s.vx*dt,z:s.z+s.vz*dt,y:s.y+s.vy*dt-g*dt*dt/2};
-      s.vy-=g*dt;
-      if(b.y<0){const u=s.y/(s.y-b.y);b.x=s.x+(b.x-s.x)*u;b.z=s.z+(b.z-s.z)*u;b.y=0;}
-      const hit=shotContact(r,s,b,true),point=hit??b;
-      s.x=point.x;s.z=point.z;s.y=point.y;
+      const hit=swordStep(r,s,dt);
       if(hit?.kind==="victim"){
         const v=hit.victim;s.mode="stuck";s.target=v.id;
         injure(r,v,"sword");
-      }else if(hit||b.y<=0||s.x<0||s.z<0||s.x>width||s.z>depth)s.mode="land";
+      }else if(hit){
+        s.mode="land";s.impact=hit.kind;s.hitAt=t;
+      }
     }
     const v=r.players[s.target];
     if(v){
@@ -1844,12 +1903,13 @@
         s.target=null;s.mode=s.mode==="pull"?"back":"land";
       }else{
         if(s.mode==="pull"){
-          const d=dist(v,h),step=Math.min(4*Math.max(0,Math.min(dt,2-(t-s.called))),Math.max(0,d-.78))/Math.max(.01,d);
+          const d=dist(v,h),step=Math.min(config.sword.pull*clamp(config.sword.pullTime-(t-s.called),0,dt),Math.max(0,d-.72))/Math.max(.01,d);
           if(!v.vault&&!v.perkTravel&&!v.fall&&!immune(r,v)){
             move(v,(h.x-v.x)*step,(h.z-v.z)*step,obstacles(r,floorLevel(v)),r.terrain,r);
             updateElevation(r,v,0);
+            if(!v.fall)seize(r,h,v);
           }
-          if(t-s.called>=2-1e-7){s.mode="back";s.target=null;}
+          if(s.mode==="pull"&&t-s.called>=config.sword.pullTime-1e-7){s.mode="back";s.target=null;}
         }
         s.x=v.x;s.z=v.z;s.y=floorY(r.terrain,v)+(v.status==="down"?.26:1.04-.4*v.crouch);
       }
@@ -1862,11 +1922,11 @@
     }
     for(const a of r.rifts){
       if(a.length>=a.end)continue;
-      const last=a.length;a.length=Math.min(a.end,last+35*dt);
+      const last=a.length;a.length=Math.min(a.end,last+config.sword.wave*dt);
       for(const v of r.players.slice(1)){
         if(!mobile(v)||immune(r,v)||a.hits&(1<<v.id))continue;
         const x=v.x-a.x,z=v.z-a.z,u=x*a.dx+z*a.dz;
-        if(u>=last-.001&&u<=a.length&&Math.abs(x*a.dz-z*a.dx)<=2){
+        if(u>=last-.001&&u<=a.length&&Math.abs(x*a.dz-z*a.dx)<=config.sword.half+1e-8){
           a.hits|=1<<v.id;injure(r,v,"rift",true);
         }
       }
@@ -1888,6 +1948,7 @@
       else if(live(p))return false;
     }
     if(!held)return false;
+    for(const v of round.players.slice(1))if(v.status==="held"&&v.post!=null)markCellDeath(round,v,v.post);
     round.result={time:round.time,winner:"killer",reason:"isolation",escaped,held};
     round.chaseTarget=null;
     return true;
@@ -1977,7 +2038,7 @@
         const press=input.skillPress>p.skillPress;
         p.skillRelease=Math.max(p.skillRelease,input.skillRelease??0);
         p.skillPress=Math.max(p.skillPress,input.skillPress??0);
-        const ready=skillIdle(round,p)&&skyReady(round,p)&&!aim&&!p.blade?.lift;
+        const ready=skillIdle(round,p)&&skyReady(round,p)&&!aim&&!p.blade?.lift&&!["wind","pull"].includes(p.blade?.mode);
         if(ready&&release&&(p.perk.aiming||press))startSkill(round,p,'sky',input.yaw);
         p.perk.aiming=ready&&input.skillHeld&&!p.perkTravel;
       }
@@ -2033,7 +2094,7 @@
         if(p.attackTime>0){p.action="";p.amount=0;advanceAttack(round,p,dt,solid);solid=obstacles(round);continue;}
       }
       const selectedItem=input.itemHeld?itemContext(round,p,solid):null;
-      const normalAction=input.use&&!p.blade?.lift&&!p.blade?.aim?(p.botAction??context(round,p,solid)):null;
+      const normalAction=input.use&&!p.blade?.lift&&!p.blade?.aim&&p.blade?.mode!=="pull"?(p.botAction??context(round,p,solid)):null;
       const itemWork=selectedItem&&selectedItem.type!=="flashlight"?selectedItem:null;
       const action=itemWork??normalAction;
       if(p.item){
@@ -2138,7 +2199,7 @@
       relays:round.relays,pallets:round.pallets,palletDrops:round.palletDrops,gates:round.gates,hatch:round.hatch,powered:round.powered,
       windowLocks:round.windowLocks,killerWindow:round.killerWindow,trails:round.trails,chaseTarget:round.chaseTarget,remaining:round.remaining,result:round.result,events:round.events.filter(item=>round.time-item.time<=config.alertLife+.25)};
   }
-  const api={config,terrorRadius,boundVictim,inRift,heartbeatStrength,names,hunters,upgrades,upgradeInfo,pulseLimit,dashLength,webZoneAt,onWebThread,items,itemContext,flashlightBeam,cameraClearance,survivorViewTarget,motherTarget,auraOccluded,visibilityVolumes,bloodRushActive,lastRushActive,innerFearActive,heroesFor,skills,has,relayBlocked,windowLockUntil,fearActive,skyReady,skillLanding,skillLift,combatAidTarget,combatAidRoute,generate,surface,floorY,deckOpenings,breachPreview,breachPreviews,profile,lobbySettings,droppingPallet,executionTarget,hunterName,hunterSpeed,wallFragments,create,step,input,view,context,predictPosition,dist,obstacles,clearAt,line,attackShape};
+  const api={config,swordPath,riftAxis,terrorRadius,boundVictim,inRift,heartbeatStrength,names,hunters,upgrades,upgradeInfo,pulseLimit,dashLength,webZoneAt,onWebThread,items,itemContext,flashlightBeam,cameraClearance,survivorViewTarget,motherTarget,auraOccluded,visibilityVolumes,bloodRushActive,lastRushActive,innerFearActive,heroesFor,skills,has,relayBlocked,windowLockUntil,fearActive,skyReady,skillLanding,skillLift,combatAidTarget,combatAidRoute,generate,surface,floorY,deckOpenings,breachPreview,breachPreviews,profile,lobbySettings,droppingPallet,executionTarget,hunterName,hunterSpeed,wallFragments,create,step,input,view,context,predictPosition,dist,obstacles,clearAt,line,attackShape};
   if(typeof module==="object"&&module.exports)module.exports=api;
   else root.ShiftEngine=api;
 })(globalThis);

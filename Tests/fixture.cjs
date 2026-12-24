@@ -3,10 +3,10 @@ const listen=net.Server.prototype.listen;
 net.Server.prototype.listen=function(port,host,...args){return listen.call(this,port,"127.0.0.1",...args)};
 E.create=(...args)=>{
  const r=create(...args);
- if(process.env.TESTMODE==="3"){
+ if(["3","4"].includes(process.env.TESTMODE)){
    const [h,v]=r.players;
    Object.assign(h,{x:52,z:27,yaw:0});
-   Object.assign(v,{x:52,z:33});r.terrain.walls=[];r.terrain.windows=[];
+   Object.assign(v,{x:52,z:process.env.TESTMODE==="4"?30:33});r.terrain.walls=[];r.terrain.windows=[];
    r.players.slice(2).forEach(p=>{p.bot=false;p.x=72});
    return r;
  } if(process.env.TESTMODE==="2"){

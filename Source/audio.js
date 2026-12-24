@@ -152,6 +152,7 @@
         return track;
       }
       if(track){
+        if(track.source)track.source.stop(now+.84);
         track.bus.gain.setTargetAtTime(0,now,.17);
         setTimeout(()=>track.bus.disconnect(),840);
       }
@@ -275,10 +276,37 @@
         track.next=t+compose.call(this,track,t,track.step++);
       }
     }
+    preparePrince(){
+      if(this.princeLoad)return this.princeLoad;
+      this.princeLoad=fetch("./prince-chase.wav").then(async response=>{
+        if(!response.ok||response.status===204)return;
+        const buffer=await this.ctx.decodeAudioData(await response.arrayBuffer());
+        if(buffer.duration<1)return;
+        // Blend the outgoing tail into the pickup so repeated chases have no hard seam.
+        const n=Math.min(Math.floor(buffer.length/10),Math.round(buffer.sampleRate*.14));
+        for(let i=0;i<buffer.numberOfChannels;i++){
+          const samples=buffer.getChannelData(i);
+          for(let j=0;j<n;j++){
+            const t=j/n,k=buffer.length-n+j;
+            samples[k]=samples[k]*Math.cos(t*Math.PI/2)+samples[j]*Math.sin(t*Math.PI/2);
+          }
+        }
+        this.princeTheme={buffer,loopStart:n/buffer.sampleRate};
+      }).catch(()=>{ /* A missing or unreadable local soundtrack keeps the default chase. */ });
+      return this.princeLoad;
+    }
     music(scene,killer=null,quiet=false){
       this.bed=this.changeTrack(this.bed,scene,scene==="lobby"?.62:quiet?.29:killer?.40:.72);
-      this.score=this.changeTrack(this.score,killer,killer?.65:0);
-      this.schedule(this.bed,this.ambient);this.schedule(this.score,this.chase);
+      const theme=killer==="prince"&&this.princeTheme;
+      this.score=this.changeTrack(this.score,theme?"prince-organ":killer,theme ? .46 : killer ? .65 : 0);
+      this.schedule(this.bed,this.ambient);
+      if(!theme){this.schedule(this.score,this.chase);return;}
+      if(this.score.source)return;
+      const source=this.score.source=this.ctx.createBufferSource();
+      source.buffer=theme.buffer;source.loop=true;source.loopStart=theme.loopStart;
+      source.loopEnd=theme.buffer.duration;source.connect(this.score.bus);
+      source.onended=()=>source.disconnect();
+      source.start();
     }
     update(round,listener,yaw){
       const ctx=this.ctx,now=ctx.currentTime,E=root.ShiftEngine;

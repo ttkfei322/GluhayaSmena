@@ -94,7 +94,7 @@
         const old=oldRockets.get(rocket.id);
         return old?{...rocket,x:blend(old.x,rocket.x,ratio),y:blend(old.y,rocket.y,ratio),z:blend(old.z,rocket.z,ratio)}:rocket;
       });
-      const rifts=(latest.rifts??[]).map(q=>({...q,length:Math.max(0,Math.min(q.end,(this.clock-q.at)*35))}));
+      const rifts=(latest.rifts??[]).map(q=>({...q,length:Math.max(0,Math.min(q.end,(this.clock-q.at)*E.config.sword.wave))}));
       return {...latest,players,rockets,rifts,renderTime:this.clock,
         effectTime:latest.time+Math.min(.052,Math.max(0,now-this.receivedAt))};
     }
