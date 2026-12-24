@@ -8,7 +8,7 @@ const crypto=require("node:crypto");
 const os=require("node:os");
 const dgram=require("node:dgram");
 const E=require("./engine.js");
-const page=fs.readFileSync(path.join(__dirname,"glukhaya-smena.html"));
+const page=fs.readFileSync(path.join(__dirname,"willows-whisper.html"));
 const rooms=new Map();
 const idleLimit=25_000;
 const maxAge=4*60*60*1000;
@@ -66,7 +66,9 @@ function broadcast(room){
   if(room.round){
     const pings=Array(5).fill(null);
     for(const member of room.members.values())pings[member.id]=member.latency;
-    const packet=eventPacket({phase:"match",round:E.view(room.round),pings});
+    const acks=Array(5).fill(null);
+    for(const m of room.members.values())if(m.applied)acks[m.id]=m.applied;
+    const packet=eventPacket({phase:"match",round:E.view(room.round),pings,acks});
     for(const member of room.members.values())writePacket(member,packet);
   }else{
     const members=new Map([...room.members.values()].map(member=>[member.id,member]));
@@ -122,12 +124,13 @@ async function request(req,res){
     res.end(page);return;
   }
   if(req.method==="GET"&&address.pathname==="/api/status"){
-    json(res,200,{game:"glukhaya-smena"});return;
+    json(res,200,{game:"willows-whisper"});return;
   }
   if(req.method==="GET"&&address.pathname==="/api/stream"){
     const room=roomFor(address.searchParams.get("code"));
     const member=session(room,address.searchParams.get("token"));
     if(member.stream&&!member.stream.writableEnded)member.stream.end();
+    req.socket.setNoDelay(true);
     res.writeHead(200,{"Content-Type":"text/event-stream; charset=utf-8","Cache-Control":"no-store, no-transform","Connection":"keep-alive","X-Accel-Buffering":"no"});
     res.write("retry: 1500\n\n");
     member.stream=res;member.alive=Date.now();
@@ -171,7 +174,13 @@ async function request(req,res){
   }
   if(action==="input"&&room.round&&Number.isSafeInteger(data.sequence)&&data.sequence>member.version){
     const actor=room.round.players[member.id];
-    actor.input=E.input(data.input);member.latestInput=Date.now();member.version=data.sequence;
+    const next=E.input(data.input);
+    // Repeat the press serial on subsequent packets in case key-up arrives first.
+    if(Number.isSafeInteger(data.usePress)&&data.usePress>(member.usePress??0)){
+      member.usePress=data.usePress;member.useEdge=true;
+    }
+    if(next.use&&!actor.input.use)member.useEdge=true;
+    actor.input=next;member.latestInput=Date.now();member.version=data.sequence;
   }
   if(action==="ping"&&member.ping?.nonce===data.nonce&&member.ping){
     const sample=Math.min(9999,performance.now()-member.ping.started);
@@ -193,11 +202,13 @@ function handle(req,res){
 }
 const server=keyFile?https.createServer({key:fs.readFileSync(keyFile),cert:fs.readFileSync(certFile)},handle):http.createServer(handle);
 server.maxConnections=220;
+server.on('connection',socket=>socket.setNoDelay(true));
 server.requestTimeout=12_000;
 let lastTime=performance.now();
 const simulation=setInterval(()=>{
   const now=Date.now();
   const clock=performance.now();
+  if(clock-lastTime<14)return;
   const dt=Math.min(.09,Math.max(0,(clock-lastTime)/1000));
   lastTime=clock;
   for(const room of rooms.values()){
@@ -208,10 +219,30 @@ const simulation=setInterval(()=>{
       if(room.round&&now-member.latestInput>400)room.round.players[member.id].input=E.input();
     }
     if(!room.round)continue;
-    E.step(room.round,dt);
-    broadcast(room);
+    const round=room.round,restore=[];
+    let edge=false;
+    for(const m of room.members.values()){
+      const actor=round.players[m.id],input=actor.input;
+      if(m.useEdge&&!input.use&&now-m.latestInput<400){
+        edge=true;actor.input={...input,use:true};restore.push([actor,input]);
+      }
+      m.useEdge=false;
+      if(m.version&&m.applied?.[0]!==m.version){
+        // Only acknowledge the command at the tick that actually consumes it.
+        m.applied=[m.version,round.time];
+        const intent=[input.move,input.strafe,input.walk,input.crouch,input.gestureSeq,input.use,input.strikeHeld,input.strikePress,input.confirmPress,input.skillPress,input.aim,input.itemHeld].join('/');
+        edge=edge||intent!==m.intent;m.intent=intent;
+      }
+    }
+    const parts=Math.ceil(dt/.025);
+    for(let i=0;i<parts;i++)E.step(round,dt/parts);
+    for(const [actor,input] of restore)actor.input=input;
+    // Keep full snapshots near 30 Hz, with an immediate one for an input edge.
+    if(edge||clock-(room.lastBroadcast??0)>=30||round.result&&!room.resultSent){
+      broadcast(room);room.lastBroadcast=clock;room.resultSent=!!round.result;
+    }
   }
-},33);
+},8);
 const keepAlive=setInterval(()=>{
   for(const room of rooms.values())for(const member of room.members.values()){
     const stream=member.stream;
@@ -244,7 +275,7 @@ if(publicMode)discovery.close();
 else discovery.bind(port,"0.0.0.0");
 server.on("close",()=>{clearInterval(simulation);clearInterval(keepAlive);clearInterval(pingTimer);try{discovery.close();}catch{}});
 server.listen(port,"0.0.0.0",()=>{
-  console.log("Glukhaya Smena: "+(keyFile?"https":"http")+"://localhost:"+port);
+  console.log("Willow's Whisper: "+(keyFile?"https":"http")+"://localhost:"+port);
   let interfaces;
   try{interfaces=os.networkInterfaces();}catch{return;}
   for(const group of Object.values(interfaces))for(const item of group||[]){

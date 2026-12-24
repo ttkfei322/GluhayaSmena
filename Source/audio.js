@@ -1,0 +1,293 @@
+/* Positional effects, ambient scores, and controller-specific chase music. */
+(function(root){
+  "use strict";
+  class Soundscape{
+    constructor(ctx){
+      this.ctx=ctx;this.relays=new Map();this.score=null;this.bed=null;this.grain=null;
+      this.shots=new Set();this.nextGroan=new Map();this.nextWeb=new Map();
+      this.masterBus=ctx.createGain();this.effectsBus=ctx.createGain();this.musicBus=ctx.createGain();
+      this.effectsBus.connect(this.masterBus);this.musicBus.connect(this.masterBus);this.masterBus.connect(ctx.destination);
+    }
+    volume(mix,instant=false){
+      const now=this.ctx.currentTime;
+      for(const [key,bus] of [["master",this.masterBus],["effects",this.effectsBus],["music",this.musicBus]]){
+        const level=mix[key];
+        if(instant)bus.gain.setValueAtTime(level,now);else bus.gain.setTargetAtTime(level,now,.035);
+      }
+    }
+    voice(bus,start,hz,endHz,duration,volume,type,attack=.012){
+      const ctx=this.ctx,osc=ctx.createOscillator(),env=ctx.createGain();
+      osc.type=type;osc.frequency.setValueAtTime(hz,start);
+      osc.frequency.exponentialRampToValueAtTime(endHz,start+duration);
+      env.gain.setValueAtTime(.0001,start);
+      env.gain.exponentialRampToValueAtTime(volume,start+Math.min(attack,duration*.60));
+      env.gain.exponentialRampToValueAtTime(.0001,start+duration);
+      osc.connect(env);env.connect(bus);osc.start(start);osc.stop(start+duration+.01);
+      osc.onended=()=>{osc.disconnect();env.disconnect();};
+    }
+    spatial(place,listener,yaw,duration){
+      const ctx=this.ctx,pan=ctx.createStereoPanner();
+      const dx=place.x-listener.x,dz=place.z-listener.z;
+      pan.pan.value=.85*(dx*Math.cos(yaw)-dz*Math.sin(yaw))/Math.max(.5,Math.hypot(dx,dz));
+      pan.connect(this.effectsBus);this.shots.add(pan);
+      setTimeout(()=>{if(this.shots.delete(pan))pan.disconnect();},Math.ceil(duration*1000)+180);
+      return pan;
+    }
+    alert(entry,listener,yaw){
+      const ctx=this.ctx,t=ctx.currentTime,pan=this.spatial(entry,listener,yaw,1);
+      const volume=.62+.38/(1+Math.hypot(entry.x-listener.x,entry.z-listener.z)/15);
+      const note=(delay,a,b,length,gain,wave)=>this.voice(pan,t+delay,a,b,length,gain*volume,wave);
+      // A shared sharp attack carries across the map. The tail identifies the action.
+      note(0,198,54,.22,.38,"triangle");
+      if(entry.type==="repair"){
+        note(.035,380,580,.30,.23,"sawtooth");note(.23,768,760,.48,.22,"sine");
+      }else if(entry.type==="isolate"){
+        note(.03,138,88,.43,.28,"sawtooth");note(.17,620,242,.48,.16,"triangle");
+      }else{
+        const wood=entry.type!=="fastWindow";
+        note(.016,wood?338:1080,wood?72:236,.19,.23,"square");
+        note(.095,wood?165:730,wood?56:410,.23,.17,"triangle");
+      }
+    }
+    wounded(round,listener,yaw){
+      const ctx=this.ctx,now=ctx.currentTime;
+      for(const actor of round.players.slice(1)){
+        const d=Math.hypot(actor.x-listener.x,actor.z-listener.z);
+        if(actor.status!=="up"||actor.hp!==1||d>=12){this.nextGroan.delete(actor.id);continue;}
+        if(!this.nextGroan.has(actor.id))this.nextGroan.set(actor.id,now+.20+actor.id*.08);
+        if(now<this.nextGroan.get(actor.id))continue;
+        this.nextGroan.set(actor.id,now+(actor.moved?2.45:3.35)+.38*Math.sin(round.time+actor.id));
+        const pan=this.spatial(actor,listener,yaw,.9),osc=ctx.createOscillator(),gain=ctx.createGain();
+        const pitch=91+actor.id*12,volume=.18*(1-d/12)**1.35;
+        osc.type="sawtooth";osc.frequency.setValueAtTime(pitch*.88,now);
+        osc.frequency.linearRampToValueAtTime(pitch*1.14,now+.19);osc.frequency.exponentialRampToValueAtTime(pitch*.71,now+.68);
+        gain.gain.setValueAtTime(.0001,now);gain.gain.linearRampToValueAtTime(volume,now+.12);
+        gain.gain.exponentialRampToValueAtTime(.0001,now+.73);
+        const throat=ctx.createBiquadFilter();throat.type="bandpass";throat.Q.value=1.6;
+        throat.frequency.setValueAtTime(540,now);throat.frequency.linearRampToValueAtTime(330,now+.62);
+        osc.connect(throat);throat.connect(gain);gain.connect(pan);osc.start(now);osc.stop(now+.74);
+        osc.onended=()=>{osc.disconnect();throat.disconnect();gain.disconnect();};
+      }
+    }
+    strongHeartbeat(strength=1){
+      const ctx=this.ctx,start=ctx.currentTime;
+      this.voice(this.effectsBus,start,79,40,.135,.22*strength,"sine");
+      this.voice(this.effectsBus,start+.132,68,37,.104,.125*strength,"triangle");
+    }
+    roar(killer){
+      const ctx=this.ctx,start=ctx.currentTime,seconds=.86;
+      const noise=ctx.createBuffer(1,Math.floor(ctx.sampleRate*seconds),ctx.sampleRate);
+      const samples=noise.getChannelData(0);
+      let previous=0;
+      for(let i=0;i<samples.length;i++){
+        previous=previous*.68+(Math.random()*2-1)*.32;
+        samples[i]=previous*(.68+.32*Math.sin(i/ctx.sampleRate*66));
+      }
+      const origin=ctx.createBufferSource(),throat=ctx.createBiquadFilter(),volume=ctx.createGain();
+      origin.buffer=noise;throat.type="bandpass";throat.Q.value=.72;
+      const tone=killer==="mother"?82:killer==="prototype"?51:63;
+      throat.frequency.setValueAtTime(tone*4.8,start);throat.frequency.exponentialRampToValueAtTime(tone*2,start+seconds);
+      volume.gain.setValueAtTime(.0001,start);volume.gain.exponentialRampToValueAtTime(.42,start+.14);
+      volume.gain.exponentialRampToValueAtTime(.0001,start+seconds);
+      origin.connect(throat);throat.connect(volume);volume.connect(this.effectsBus);origin.start(start);
+      this.voice(this.effectsBus,start,tone*1.35,tone,seconds,.13,"sawtooth");
+      this.voice(this.effectsBus,start+.05,tone*.88,tone*.78,seconds*.78,.16,"triangle");
+      origin.onended=()=>{origin.disconnect();throat.disconnect();volume.disconnect();};
+    }
+    webs(round,listener,yaw){
+      const now=this.ctx.currentTime,E=root.ShiftEngine;
+      for(const actor of round.players.slice(1)){
+        const d=Math.hypot(E.dist(listener,actor),E.floorY(round.terrain,listener)-E.floorY(round.terrain,actor));
+        if(!actor.webbed||actor.status!=="up"||d>=11){this.nextWeb.delete(actor.id);continue;}
+        if(now<(this.nextWeb.get(actor.id)??0))continue;
+        this.nextWeb.set(actor.id,now+1.50+.32*Math.sin(round.time*1.1+actor.id));
+        const pan=this.spatial(actor,listener,yaw,.24),gain=.027*(1-d/11)**1.25;
+        for(let i=0;i<4;i++)this.voice(pan,now+i*.027,520+i*94,190+i*41,.039,gain*(i%2?.54:.9),"triangle");
+      }
+    }
+    stopWorld(){
+      for(const pan of this.shots)pan.disconnect();
+      this.shots.clear();this.nextGroan.clear();this.nextWeb.clear();
+      for(const row of this.relays.values()){row.level.disconnect();row.pan.disconnect();}
+      this.relays.clear();
+    }
+    stop(){
+      this.stopWorld();
+      this.bed=this.changeTrack(this.bed,null,0);
+      this.score=this.changeTrack(this.score,null,0);
+    }
+    changeTrack(track,key,level){
+      const ctx=this.ctx,now=ctx.currentTime;
+      if(track?.key===key){
+        if(track.level!==level){
+          track.bus.gain.setTargetAtTime(level,now,.32);track.level=level;
+        }
+        return track;
+      }
+      if(track){
+        track.bus.gain.setTargetAtTime(0,now,.17);
+        setTimeout(()=>track.bus.disconnect(),840);
+      }
+      if(!key)return null;
+      const bus=ctx.createGain();bus.gain.value=0;bus.connect(this.musicBus);
+      bus.gain.setTargetAtTime(level,now,.22);
+      return {key,bus,level,next:now+.03,step:0};
+    }
+    noise(bus,start,duration,volume,frequency,q=.7,attack=.08){
+      const ctx=this.ctx;
+      if(!this.grain){
+        this.grain=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate);
+        const samples=this.grain.getChannelData(0);
+        let seed=87371;
+        for(let i=0;i<samples.length;i++){
+          seed=(Math.imul(seed,1664525)+1013904223)>>>0;samples[i]=seed/2147483648-1;
+        }
+      }
+      const node=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),env=ctx.createGain();
+      node.buffer=this.grain;node.loop=true;
+      filter.type="bandpass";filter.frequency.setValueAtTime(frequency,start);
+      filter.frequency.exponentialRampToValueAtTime(Math.max(28,frequency*.45),start+duration);filter.Q.value=q;
+      env.gain.setValueAtTime(.0001,start);
+      env.gain.exponentialRampToValueAtTime(volume,start+Math.min(attack,duration*.6));
+      env.gain.exponentialRampToValueAtTime(.0001,start+duration);
+      node.connect(filter);filter.connect(env);env.connect(bus);
+      node.start(start,(start*.73)%1.9);node.stop(start+duration+.01);
+      node.onended=()=>{node.disconnect();filter.disconnect();env.disconnect();};
+    }
+    metal(bus,t,pitch,strength,decay){
+      this.noise(bus,t,.087,strength*.46,pitch*5,1.3,.005);
+      for(const [ratio,tail,weight] of [[1,1,.48],[1.409,.69,.32],[2.125,.36,.19],[3.795,.21,.08]]){
+        this.voice(bus,t,pitch*ratio,pitch*ratio*.997,decay*tail,strength*weight,"sine",.005);
+      }
+    }
+    ambient(track,t,step){
+      const bus=track.bus;
+      if(track.key==="lobby"){
+        const base=[43.65,46.25,43.65,41.20][step%4];
+        this.voice(bus,t,base,base*.994,12,.068,"sine",2.4);
+        this.voice(bus,t+.4,base*1.50,base*1.493,10,.031,"triangle",2.5);
+        this.voice(bus,t+1.1,base*2.83,base*2.82,8.5,.010,"sine",2.9);
+        this.noise(bus,t,8.9,.055,244,1.35,2.1);
+        this.metal(bus,t+1.5+(step%3)*1.13,287+step%4*36,.070,2.15);
+        if(step%3===1)this.metal(bus,t+5.9,204,.042,1.5);
+        return 7.4;
+      }
+      const bass=[48.99,46.25,51.91,43.65][step%4];
+      this.voice(bus,t,bass,bass*.987,7,.068,"sine",1.15);
+      this.voice(bus,t+.14,bass*1.42,bass*1.415,6.6,.035,"triangle",1.9);
+      this.voice(bus,t+.80,bass*2.12,bass*2.18,5.1,.017,"triangle",2);
+      this.noise(bus,t+.20,5.5,.079,156+step%3*49,.9,1.9);
+      for(const delay of [1.73,2.14,4.35])this.voice(bus,t+delay,bass*1.52,bass*.86,.31,.040,"sine",.033);
+      return 4.9;
+    }
+    chase(track,t,step){
+      const bus=track.bus,beat=step%16;
+      const note=(delay,a,b,length,gain,wave,attack)=>this.voice(bus,t+delay,a,b,length,gain,wave,attack);
+      if(track.key==="thing"){
+        const bass=[48.99,48.99,51.91,46.25][Math.floor(beat/4)];
+        if([0,5,8,11].includes(beat)){
+          note(0,120,31,.27,.25,"sine");note(.079,78,33,.21,.14,"triangle");
+          this.noise(bus,t,.16,.13,250,1.65,.015);
+        }
+        if([0,3,7,10,14].includes(beat))note(0,bass*2.025,bass*1.96,.29,.12,"sawtooth",.05);
+        if([2,6,9,13,15].includes(beat))note(.015,bass*4.08,bass*3.86,.19,.085,"triangle");
+        if(beat%8===0)note(0,bass*1.53,bass*1.48,.84,.092,"triangle",.09);
+        return .145;
+      }
+      if(track.key==="prototype"){
+        const bass=[55,58.27,55,49][Math.floor(beat/4)];
+        if(beat%2===0)note(0,bass,bass*.996,.14,.12,"square",.018);
+        if([0,4,7,8,12,15].includes(beat))note(0,142,38,.15,.25,"sine");
+        if(beat%4===2||beat%4===3)this.metal(bus,t,beat%4===2?690:910,.15,.21);
+        const arpeggio=[0,1.5,0,1.78,1.41,0,2,0,0,1.5,0,1.887,1.41,0,1.33,1.19][beat];
+        if(arpeggio)note(.012,bass*arpeggio*3,bass*arpeggio*3.012,.12,.08,"triangle");
+        return .108;
+      }
+      if([0,3,6,8,11,14].includes(beat)){
+        note(0,77,32,.20,.21,"sine");
+        this.noise(bus,t,.11,.14,540+beat*31,2,.009);
+      }
+      if([1,4,5,9,12,13,15].includes(beat)){
+        const high=[466.16,349.23,415.30,311.13][beat%4];
+        note(0,high,high*.89,.086,.091,"triangle");
+        note(.035,high*1.63,high*1.38,.064,.043,"sine");
+      }
+      if(beat%8===0){
+        note(0,187,172,.68,.080,"sawtooth",.17);
+        note(.09,142,155,.53,.080,"sine",.12);
+      }
+      return beat%4===3?.142:.104;
+    }
+    execution(kind,id,elapsed){
+      const timeline=kind==="thing"?[[.19,"growl"],[.71,"cloth"],[3.54,"strike"],[5.54,"thump"]]:
+        kind==="prototype"?[[.12,"servo"],[1.69,"shot"],[3.18,"servo"],[4.02,"thump"],[4.33,"grind"],[5.76,"servo"]]:
+          [[.25,"cloth"],[1.35,"strike"],[2.79,"silk"],[3.27,"silk"],[3.82,"silk"],[4.32,"silk"],[4.92,"silk"]];
+      if(!this.executionCue||this.executionCue.id!==id){
+        const index=timeline.findIndex(([when])=>when>=elapsed-.12);
+        this.executionCue={id,index:index<0?timeline.length:index};
+      }
+      const state=this.executionCue,bus=this.effectsBus;
+      while(state.index<timeline.length&&timeline[state.index][0]<=elapsed+.065){
+        const [when,cue]=timeline[state.index++],t=this.ctx.currentTime+Math.max(0,when-elapsed);
+        if(cue==="growl"){this.noise(bus,t,1.08,.24,270,2,.14);this.voice(bus,t,57,38,1.08,.14,"triangle",.13);}
+        else if(cue==="cloth"){this.noise(bus,t,.55,.13,596,.8,.08);}
+        else if(cue==="strike"){this.noise(bus,t,.31,.29,610,1.1,.012);this.voice(bus,t,152,42,.35,.23,"triangle");}
+        else if(cue==="thump"){this.voice(bus,t,109,30,.43,.32,"sine");this.noise(bus,t,.34,.23,250,1.35,.014);}
+        else if(cue==="shot"){this.noise(bus,t,.43,.35,890,.45,.008);this.voice(bus,t,171,45,.53,.42,"triangle");}
+        else if(cue==="servo"){this.metal(bus,t,215,.12,.43);this.voice(bus,t+.04,420,168,.47,.09,"sawtooth",.08);}
+        else if(cue==="grind"){this.noise(bus,t,1.12,.19,405,2.1,.16);this.metal(bus,t+.21,284,.085,.45);}
+        else{this.noise(bus,t,.35,.14,1390,1.3,.03);this.voice(bus,t+.04,940,302,.13,.033,"triangle");}
+      }
+    }
+    schedule(track,compose){
+      if(!track)return;
+      const now=this.ctx.currentTime;
+      if(track.next<now-.3)track.next=now+.025;
+      while(track.next<now+.065){
+        const t=Math.max(now,track.next);
+        track.next=t+compose.call(this,track,t,track.step++);
+      }
+    }
+    music(scene,killer=null,quiet=false){
+      this.bed=this.changeTrack(this.bed,scene,scene==="lobby"?.62:quiet?.29:killer?.40:.72);
+      this.score=this.changeTrack(this.score,killer,killer?.65:0);
+      this.schedule(this.bed,this.ambient);this.schedule(this.score,this.chase);
+    }
+    update(round,listener,yaw){
+      const ctx=this.ctx,now=ctx.currentTime,E=root.ShiftEngine;
+      round.terrain.relays.forEach((place,i)=>{
+        const state=round.relays[i],p=state.progress,d=E.dist(listener,place);
+        const working=round.players.some(a=>a.status==="up"&&a.action==="repair"+i);
+        let row=this.relays.get(i);
+        if(d>=14||(!working&&p<=0)){
+          if(row){row.level.disconnect();row.pan.disconnect();this.relays.delete(i);}
+          return;
+        }
+        if(!row){
+          const pan=ctx.createStereoPanner(),level=ctx.createGain();
+          level.gain.value=0;level.connect(pan);pan.connect(this.effectsBus);
+          row={pan,level,next:now,cue:now+.3};this.relays.set(i,row);
+        }
+        const side=((place.x-listener.x)*Math.cos(yaw)-(place.z-listener.z)*Math.sin(yaw))/Math.max(.5,d);
+        row.pan.pan.setTargetAtTime(Math.max(-1,Math.min(1,side)),now,.065);
+        row.level.gain.setTargetAtTime((1-d/14)**1.5*(working?1:state.online?.55:.39),now,.065);
+        if(now>=row.next){
+          const pitch=41+54*p;
+          this.voice(row.level,now,pitch*1.23,pitch,.17,.13,"triangle");
+          this.voice(row.level,now+.03,570+p*520,135,.048,.045,"square");
+          row.next=now+.70-.49*p;
+        }
+        if(now>=row.cue){
+          // Every four seconds, count completed quarters from one starting tick to five at 100%.
+          const count=1+Math.min(4,Math.floor(p*4));
+          for(let n=0;n<count;n++)this.voice(row.level,now+.14*n,700+230*p,650+230*p,.082,.085,"sine");
+          row.cue=now+4;
+        }
+      });
+      this.wounded(round,listener,yaw);this.webs(round,listener,yaw);
+    }
+  }
+  root.ShiftSoundscape=Soundscape;
+})(globalThis);
+
+

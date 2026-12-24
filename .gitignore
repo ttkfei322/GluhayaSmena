@@ -1,0 +1,9 @@
+/Data/
+/Source/willows-whisper.html
+*.dll
+*.exe
+*.pdb
+*.log
+.env
+*.key
+*.pem

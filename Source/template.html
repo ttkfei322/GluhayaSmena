@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Willow's Whisper</title>
+<link rel="icon" href="@FAIRY@">
+<style>
+:root{color-scheme:dark;--text:#f0ede7;--mute:#a6acad;--ink:#13191c;--rule:#ffffff24;--signal:#e89362;--cool:#99d9d9}
+*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden}body{font-family:"Segoe UI",Arial,sans-serif;background:#141d22;color:var(--text);font-size:15px}
+button,input,select{font:inherit}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--cool);outline-offset:4px}button:disabled{opacity:.42;cursor:default}
+[hidden]{display:none!important}.screen{position:absolute;inset:0}.game{width:100%;height:100%;display:block;touch-action:none}.atmosphere{pointer-events:none;background:radial-gradient(ellipse at 63% 46%,transparent 20%,#050a0d4f 76%,#020507b5);box-shadow:inset 0 0 100px #02050760}
+#lobby{display:flex;align-items:center;padding:clamp(20px,7vw,104px);background:linear-gradient(90deg,#090e12f5 0%,#090f13e8 27%,#0a1116a9 48%,#0a101700 82%);overflow:auto}
+main{width:min(510px,100%);padding:24px 0 35px;margin:auto 0}.site{color:var(--cool);font-size:12px;font-weight:650;letter-spacing:.18em;text-transform:uppercase;display:flex;align-items:center;gap:12px;margin:0 0 22px}.signal-dot{display:inline-block;width:7px;height:7px;transform:rotate(45deg);background:var(--cool);box-shadow:0 0 13px #72cedd90}
+h1{font-size:clamp(62px,9vw,132px);letter-spacing:-.085em;line-height:.83;margin:0 0 25px;font-weight:830;text-wrap:balance}.detail{color:#c1c9ca;max-width:390px;line-height:1.55;margin:0 0 27px;font-size:16px}
+.buttons{display:flex;flex-wrap:wrap;gap:9px}.role,.flat,.primary{min-height:44px;padding:10px 15px;border:1px solid var(--rule);border-radius:3px;color:var(--text);background:#222b30e0;line-height:1.15;font-weight:650;text-align:center}.primary{color:#181312;background:var(--signal);border-color:#f6ad82}.primary:hover{background:#ffad7d}.role:hover,.flat:hover{background:#35424a}.flat{background:#121c22c9;font-weight:550}
+#lobby .mode-list{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:12px}.map-title{position:absolute;right:4.7vw;bottom:5vh;pointer-events:none;display:grid;grid-template-columns:26px auto;align-items:center;column-gap:13px;font-size:12px;letter-spacing:.09em;color:#d4dcda}.map-line{height:1px;background:var(--cool)}.map-title small{grid-column:2;color:#8ca8aa;margin-top:5px;letter-spacing:.03em}
+#online{border-top:1px solid var(--rule);margin-top:19px;padding-top:16px;max-width:450px}#online p{color:#b9c9cd;margin:10px 0;line-height:1.45}#online .error{color:#ffc19d}.room-fields{display:flex;gap:8px}.room-fields input,.room-fields select{min-width:0;width:50%;height:42px;background:#141d24;border:1px solid #536167;border-radius:3px;padding:4px 10px;color:var(--text)}.room-fields input{text-transform:uppercase;letter-spacing:.12em}.room-actions{margin-top:9px}
+#hud{pointer-events:none;padding:26px 30px}.hud-panel{background:#11191ddc;border:1px solid var(--rule);border-radius:4px;box-shadow:0 8px 26px #05080b55}.objective{position:absolute;left:30px;top:24px;padding:12px 15px;min-width:230px}.objective span{display:block;color:var(--cool);font-weight:700;font-size:12px;letter-spacing:.09em;margin-bottom:5px}.objective strong{font-size:18px}.pips{display:flex;gap:5px;margin-top:9px}.pip{width:27px;height:4px;background:#577074;border-radius:3px}.pip.on{background:#b4ecdf;box-shadow:0 0 7px #b4ecdf70}.timing{position:absolute;left:50%;transform:translateX(-50%);top:25px;padding:9px 16px;font-variant-numeric:tabular-nums;color:#ffbd93;font-size:18px;font-weight:700}.top-help{position:absolute;right:30px;top:25px;pointer-events:auto;font-size:12px}.team{position:absolute;left:30px;bottom:29px;display:grid;gap:5px;min-width:205px}.member{display:flex;gap:8px;align-items:center;padding:7px 10px;font-size:13px;color:#eaede8}.member span{width:6px;height:6px;border-radius:50%;background:var(--member)}.member small{margin-left:auto;color:#b9c4c6}.member.self{border-color:#b3dfdb60}
+.kit{position:absolute;bottom:29px;right:30px;min-width:160px;padding:11px 15px;color:#cbd5d3;font-size:13px}.kit strong{display:block;color:var(--text);font-size:16px;margin-bottom:5px}.crosshair{position:absolute;left:50%;top:50%;width:7px;height:7px;border:1px solid #e4efe5a0;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 6px #000}.notice{position:absolute;left:50%;top:16%;transform:translateX(-50%);max-width:80%;background:#101820d6;border-left:2px solid var(--signal);padding:8px 13px;color:#f3dfca;text-align:center}.context{position:absolute;left:50%;bottom:13%;transform:translateX(-50%);min-width:190px;text-align:center;padding:9px 13px;color:#f1ece2}.meter{height:4px;margin-top:8px;background:#e8e2d329;border-radius:3px;overflow:hidden}.meter div{height:100%;background:#a6e0d6;transition:width .08s linear}.controls{position:absolute;left:50%;bottom:23px;transform:translateX(-50%);color:#e2e8e0;text-shadow:0 1px 5px #000;font-size:12px;white-space:nowrap}kbd{font:inherit;font-weight:700;border:1px solid #cbd9d565;border-radius:3px;padding:1px 4px;background:#171f26a6;color:#edf4ef}.world-marker{position:absolute;left:0;top:0;transform:translate(-50%,-50%);padding:3px 7px;white-space:nowrap;background:#0d171cdf;border:1px solid #a9d8d354;border-radius:3px;color:#b6e4df;font-size:10px;font-weight:700;letter-spacing:.055em;text-shadow:0 1px 2px #090e10}.world-marker.enemy{color:#ffe1aa;border-color:#ffc889a0}.world-marker.warn{color:#ffc3a0;border-color:#f1ae8254}
+.shade{display:grid;place-items:center;background:#050a0fb5;padding:20px;overflow:auto}.dialog{width:min(475px,100%);padding:27px;background:#121e25;border:1px solid #a9bec343;border-radius:5px;box-shadow:0 12px 75px #0008}.dialog h2{margin:0 0 10px;font-size:32px;letter-spacing:-.05em}.dialog p{line-height:1.55;color:#c2ccce}.dialog .buttons{margin-top:17px}
+@media(max-width:680px){#lobby{padding:24px}.map-title{display:none}.objective{top:12px;left:12px;min-width:0;padding:8px 10px}.objective strong{font-size:14px}.top-help{top:12px;right:12px}.team{left:12px;bottom:13px;min-width:130px}.member{padding:5px 7px;font-size:11px}.kit{bottom:13px;right:12px;min-width:0;padding:6px 8px}.controls{display:none}.context{bottom:25%}.timing{top:72px}}
+.world-marker.alarm{z-index:3;font-size:12px;letter-spacing:.025em;padding:5px 9px;color:#ffe9ca;border:1px solid #ffb264;background:#321f18f2;box-shadow:0 0 0 2px #1c1513aa,0 2px 9px #0e0e0ec0}.world-marker.lock{color:#ffd69d;border-color:#db8c50}
+
+.crosshair.hit{width:24px;height:24px;border:0;border-radius:0;transform:translate(-50%,-50%) rotate(45deg);box-shadow:none}
+.crosshair.hit:before,.crosshair.hit:after{content:"";position:absolute;background:#fff0af;box-shadow:0 0 5px #ff602d}
+.crosshair.hit:before{width:100%;height:2px;top:11px;left:0}
+.crosshair.hit:after{height:100%;width:2px;left:11px;top:0}
+#hud.just-hit{box-shadow:inset 0 0 110px #a8271e72;pointer-events:none}
+
+.setting-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:12px;margin:12px 0;color:#e3e3d8}
+.setting-row output{font-variant-numeric:tabular-nums;color:#ffbe72}
+.setting-row input[type=range]{width:100%;margin:0;accent-color:#ffae63}
+.setting-row p:empty{display:none}
+
+.profile-layout{display:grid;grid-template-columns: minmax(100px,160px) 1fr;gap:14px;align-items:center;margin:14px 0}
+.profile-layout canvas{position:static;width:100%;height:auto;max-height:210px;aspect-ratio:180/226;cursor:grab;touch-action:none;border:1px solid #63797b;border-radius:4px}
+.profile-layout label{display:grid;gap:6px;margin-bottom:12px;color:#d9e5e2}
+.profile-layout select,.profile-layout input{width:100%;padding:8px;color:#eceddf;background:#202e38;border:1px solid #63797b;border-radius:3px}
+.profile-layout p:empty{display:none}
+
+.bindings-grid{display:grid;grid-template-columns:1fr minmax(112px,auto);align-items:center;gap:6px 12px;color:#dce7df;max-height:47vh;overflow:auto}
+.bindings-grid button{justify-self:stretch}
+
+.solo-choice{display:flex;align-items:center;gap:12px;margin:12px 0;color:#d9e3da;font-size:13px}
+.solo-choice select,.lobby-options select{color:#eef2e5;background:#202e38;border:1px solid #63797b;border-radius:4px;padding:8px;max-width:100%}
+.lobby-options label{display:grid;gap:5px;font-size:12px;color:#d9e3da}
+.roster{margin:8px 0;padding-left:17px;font-size:12px;color:#dbe5e1}
+.crosshair.rocket-aim{width:24px;height:24px;border:1px solid #f5dab5;border-radius:50%;box-shadow:0 0 7px #f4cb5680}
+.crosshair.rocket-aim:after,.crosshair.rocket-aim:before{content:"";position:absolute;background:#fff2d6}
+.crosshair.rocket-aim:after{width:7px;height:1px;left:8px;top:11px}
+.crosshair.rocket-aim:before{width:1px;height:7px;top:8px;left:11px}
+.crosshair.rocket-aim.breach{border-color:#ff8a24;box-shadow:0 0 10px #ff8a24}
+#lobby{align-items:flex-start;padding:clamp(18px,4vw,48px);background:linear-gradient(90deg,#090e12ef,#090f13a8 42%,#0a11162b 72%);}
+.menu-shell{position:relative;z-index:2;margin:0;padding:0 0 74px;width:min(470px,100%);}
+.primary-nav{display:grid;gap:6px;max-width:246px}.menu-item{display:flex;align-items:center;text-align:left;gap:12px;padding:12px 15px;border:1px solid #576c736e;border-radius:4px;background:#131d25eb;color:#f5eee2;font-weight:650;font-size:15px}
+.menu-item span{display:inline-grid;width:18px;place-items:center;color:#e9a963;font-size:15px}.menu-item:hover,.menu-item[aria-expanded=true]{background:#26343de8;border-color:#b58153}
+.menu-brand{position:absolute;right:clamp(20px,7vw,100px);bottom:clamp(42px,8vh,84px);text-align:right;pointer-events:none;color:#f0e2cd;text-shadow:0 4px 50px #090a0d}.menu-brand h1{margin:0;font-size:clamp(53px,8vw,108px)}
+.utility-nav{position:fixed;z-index:4;bottom:clamp(14px,4vh,30px);left:clamp(18px,4vw,48px);display:flex;gap:8px}.icon-button{width:37px;height:37px;border:1px solid #58666d;border-radius:4px;background:#141e25;color:#e5e6db;font-size:20px;line-height:1}.icon-button:hover{border-color:#edb372;color:#edb372}
+.solo-panel,#online{padding:14px 16px;margin-top:12px;background:#121c24ef;border:1px solid #576c736e;border-radius:4px}#inviteRow{display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center;font-size:12px;color:#dce7dc}#inviteRow input{grid-column:1;min-width:0;background:#1a2934;color:#fff4db;border:1px solid #58666d;padding:8px}#inviteRow input,#inviteRow button{grid-row:2}#inviteRow select{grid-row:1;grid-column:2;max-width:145px;background:#1a2934;color:#fff4db}#inviteRow button{grid-column:2;min-height:32px;padding:6px 9px}
+@media(max-width:750px){.menu-brand{display:none}}
+.top-profile{position:fixed;top:clamp(16px,4vh,30px);right:clamp(18px,4vw,48px);z-index:4;width:auto;min-width:40px;padding:0 12px;display:flex;align-items:center;gap:7px}.top-profile #profileLabel{font-size:13px;font-weight:650;max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#breachHint{position:absolute;top:55%;left:50%;transform:translateX(-50%);background:#101820dc;border:1px solid #66746f;padding:5px 10px;border-radius:4px;color:#d4d8d0;font-size:12px;white-space:nowrap}
+#breachHint[data-state=open]{border-color:#69d998;color:#a6f5c2}#breachHint[data-state=blocked]{border-color:#df715e;color:#ffc1ab}
+.skill-editor{display:grid;gap:8px;max-height:54vh;overflow:auto;padding:2px 6px 4px 2px}.skill-editor label{display:grid;gap:4px;font-size:13px;color:#c5d2d3}.skill-editor select{width:100%;padding:8px;color:#eceddf;background:#202e38;border:1px solid #63797b;border-radius:4px}.skill-editor small{line-height:1.35;color:#aab8bb;min-height:1.2em}.skill-list{margin:8px 0 0;padding:7px 0 0;list-style:none;border-top:1px solid var(--rule);display:grid;gap:3px}.skill-list li{font-size:11px;color:#c7e4dc}.room-heading{font-size:16px;margin:12px 0 6px}.room-roster .flat{padding:4px 8px;min-height:29px;font-size:12px}.room-roster li{margin:3px 0}.roster-preview{display:grid;grid-template-columns: minmax(100px,160px) auto;gap:14px;align-items:center;margin-top:8px}.roster-preview canvas{width:100%;border:1px solid var(--rule);border-radius:4px;cursor:grab;touch-action:none}
+/* @STYLE@ */
+</style>
+</head>
+<body>
+<canvas id="canvas" class="screen game" aria-label="Трёхмерная карта насосной станции"></canvas>
+<div class="screen atmosphere" aria-hidden="true"></div>
+<div class="screen" id="lobby">
+  <svg class="ww-scene" aria-hidden="true" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice">
+    <defs>
+      <pattern id="dots" width="9" height="9" patternUnits="userSpaceOnUse" patternTransform="rotate(18)"><circle cx="4" cy="4" r="2" fill="#130322"/></pattern>
+      <linearGradient id="lilac" x1="0" x2="0.8" y1="0" y2="1"><stop stop-color="#f079ff"/><stop offset="1" stop-color="#6421fb"/></linearGradient>
+      <path id="star" d="M0 -43 L6 -8 L31 0 L6 6 L0 43 L-6 7 L-31 0 L-6 -7Z"/>
+    </defs>
+    <path d="M280 900L1360 0H1470V900Z" fill="#421088"/>
+    <path d="M521 900L920 425L816 465L1209 -42H1400L819 917Z" fill="#9916ec"/>
+    <path d="M655 850L1044 192L939 356L1001 311L1075 0H1530L1350 938Z" fill="url(#dots)" opacity=".6"/>
+    <circle cx="1052" cy="415" r="338" fill="url(#lilac)"/>
+    <circle cx="1052" cy="415" r="324" fill="none" stroke="#170922" stroke-width="2.5"/>
+    <path d="M460 737L897 452L785 565L1470 91L1480 249L1169 484L1258 447L595 849Z" fill="#ff167f"/>
+    <path d="M0 889L1170 609L1045 682L1518 421V1000H0Z" fill="#090413"/>
+    <path d="M0 900V863L528 803L273 848L726 779L264 920Z" fill="#8420ed"/>
+    <path d="M1460 641L1186 740L1338 666L1172 701L1449 573ZM-10 681L373 567L-70 728Z" fill="#ff1d96"/>
+    <path d="M-20 458L603 307L-122 518ZM1440 25L900 270L1440 49ZM1370 579L1440 532V548Z" fill="#fbebff"/>
+    <path d="M0 613L786 255L418 446L614 401L0 663Z" fill="#801bf5"/>
+    <path d="M0 297L469 232L0 315ZM1440 725L1012 851L1440 757Z" fill="url(#dots)"/>
+    <g fill="#fff5ff"><use href="#star" transform="translate(816 191) rotate(12)"/><use href="#star" transform="translate(1357 491) scale(.7)"/><use href="#star" transform="translate(781 235) scale(.4)"/><use href="#star" transform="translate(734 606) rotate(-18) scale(1.3)"/></g>
+  </svg>
+  <main class="menu-shell">
+    <header class="menu-brand">
+      <img class="brand-mark" alt="" src="@FAIRY@">
+      <h1>Willow’s <strong>Whisper</strong></h1>
+    </header>
+    <nav class="primary-nav" aria-label="Главное меню">
+      <button class="menu-item" id="botMenu" aria-expanded="false"><span>Игра с ботами</span></button>
+      <button class="menu-item" id="onlineToggle" aria-expanded="false"><span>Лобби</span></button>
+    </nav>
+    <section class="solo-panel" id="soloPlay" hidden aria-label="Игра с ботами">
+      <div class="buttons">
+        <button class="role" id="crew" aria-pressed="true">Выживший</button>
+        <button class="role" id="hunter" aria-pressed="false">Контроллер</button>
+      </div>
+      <label class="solo-choice" id="soloKillerField" for="soloKiller" hidden>Контроллер
+        <select id="soloKiller"><option value="thing">Нечто</option><option value="prototype">Прототип</option><option value="mother">Мать</option></select>
+      </label>
+      <div class="buttons mode-list"><button class="primary" id="soloStart">Начать матч</button><button class="flat" id="soloBuild">Билд</button></div>
+    </section>
+    <section id="online" hidden aria-label="Кастомное лобби">
+      <div class="room-fields">
+        <input id="roomCode" maxlength="6" placeholder="Код комнаты" aria-label="Код комнаты">
+      </div>
+      <div class="room-fields lobby-options" id="lobbyOptions">
+        <label>Карта<select id="roomMap"><option value="random">Случайная</option><option value="station">Насосная станция</option><option value="west">Сухой Ручей</option><option value="house">Дом на отшибе</option></select></label>
+        <label id="roomKillerField">Контроллер<select id="roomKiller"><option value="thing">Нечто</option><option value="prototype">Прототип</option><option value="mother">Мать</option></select></label>
+      </div>
+      <div class="buttons room-actions">
+        <button class="primary" id="createRoom">Создать за убийцу</button>
+        <button class="role" id="joinRoom">Войти по коду</button>
+        <button class="primary" id="startRoom" hidden>Начать матч</button>
+        <button class="flat" id="roomBuild" hidden>Изменить билд</button>
+        <button class="flat" id="leaveRoom" hidden>Выйти</button>
+      </div>
+      <h2 class="room-heading" id="roomHeading" hidden>Перед матчем</h2>
+      <ul class="roster room-roster" id="roomRoster" aria-label="Состав матча" hidden></ul>
+      <div id="inviteRow" hidden><label for="inviteText">Прямое приглашение</label><select hidden id="inviteEndpoint" aria-label="Адрес для приглашения"></select><input id="inviteText" readonly aria-label="Прямое приглашение"><button class="flat" id="inviteCopy">Скопировать</button></div>
+      <p id="onlineStatus" aria-live="polite">Создайте комнату или введите код комнаты друга.</p>
+    </section>
+  </main>
+  <figure id="characterStage" class="character-stage">
+    <canvas id="stageCanvas" aria-label="Трёхмерная модель вашего персонажа"></canvas>
+    <figcaption><strong id="stageName"></strong><small id="stageRole"></small></figcaption>
+  </figure>
+  <button class="icon-button top-profile" id="profileButton" title="Выбор персонажа" aria-label="Выбор персонажа"></button>
+  <div class="utility-nav" aria-label="Параметры игры">
+    <button class="icon-button" id="guideButton" title="Гайд" aria-label="Гайд"></button>
+    <button class="icon-button" id="settingsButton" title="Настройки" aria-label="Настройки"></button>
+    
+    <button class="icon-button" id="sound" title="Звук включён" aria-label="Звук включён" aria-pressed="true"></button>
+    <button class="icon-button" id="desktopLan" hidden title="Локальная сеть" aria-label="Локальная сеть"></button>
+    <button class="icon-button" id="quitButton" title="Выйти из игры" aria-label="Выйти из игры"></button>
+  </div>
+</div>
+<div class="screen" id="hud" hidden>
+  <div class="objective hud-panel"><span id="side"></span><strong id="objective"></strong><div class="pips" id="pips"></div><span id="hatchStatus" hidden></span></div>
+  <div class="timing hud-panel" id="timing" hidden></div>
+  <div class="top-help" id="matchTools">
+    <button class="flat" id="scoreButton" title="Состав матча">Tab · Состав</button>
+    <button class="flat" id="menuButton" title="Открыть меню">Esc · Меню</button>
+  </div>
+  <div id="pulseAnchor" hidden aria-hidden="true">
+    <svg viewBox="0 0 64 64" id="pulseHeart">
+      <path d="M32 57 9 35C-9 16 15-3 32 16 49-3 73 16 55 35Z" fill="#ff167a" stroke="#ff9ace" stroke-width="2.7"/>
+      <path d="M7 30 H21 L26 22 32 42 39 26 43 31 H57" fill="none" stroke="#fff1fd" stroke-width="3.1" stroke-linejoin="round"/>
+    </svg>
+  </div>
+  <div class="screen" id="markers" aria-hidden="true"></div>
+  <div class="crosshair" id="crosshair" aria-hidden="true"></div>
+  <div id="breachHint" hidden></div>
+  <div class="notice" id="notice" hidden></div>
+  <div class="team" id="team">
+    <div class="isolation-total" title="Всего посадок в изолятор">
+      <span id="isolationIcon"></span><span>Изоляции</span><strong id="isolationCount">0</strong>
+    </div>
+  </div>
+  <div class="kit hud-panel" id="kit"><div id="kitStatus"></div><div id="itemHud" hidden><div id="itemIcon"></div><div class="item-info"><strong id="itemName"></strong><small id="itemHint"></small><div class="item-charge"><i id="itemCharge"></i></div></div></div><div id="hudSkills" aria-label="Навыки"></div><div id="skillHudHint" hidden></div></div>
+  <div class="context hud-panel" id="context" hidden><span id="contextText"></span><div class="meter" id="meter" hidden><div id="progress"></div></div></div>
+  <div class="controls" id="controls"></div>
+  <div id="gestureWheel" hidden role="group" aria-label="Эмоции">
+    <div class="gestureChoice" data-num="1"><svg viewBox="0 0 48 48"><path d="M10 22V10a4 4 0 0 1 8 0v9m0 0V6a4 4 0 0 1 8 0v12m0 0V9a4 4 0 0 1 8 0v12m0 0v-6a4 4 0 1 1 8 0v12q0 15-15 17-9 1-15-9L4 25q-3-7 5-5l8 7M24 28l4 4 5-5"/></svg>Иди сюда!</div>
+    <div class="gestureChoice" data-num="2"><svg viewBox="0 0 48 48"><path d="M4 23l12-12q4-3 10 0l6 3H20m-2 0h24a4 4 0 0 1 0 8H30q6 4 0 8 3 5-4 7l-4 3H10l-6-4z"/></svg>Там!</div>
+    <div class="gestureChoice" data-num="3"><svg viewBox="0 0 48 48"><path d="M6 38l9 5 26-32-7-5zM7 11l8-5 26 32-8 5z"/></svg>Нет!</div>
+    <div class="gestureChoice" data-num="4"><svg viewBox="0 0 48 48"><circle cx="23" cy="8" r="5"/><path d="M5 10l6 12 11-5 7 11-8 5-9 11m17-16 11 2-1 13M22 17l11 3L43 9"/></svg>Танец</div>
+    <span id="gestureCenter">×</span><i id="gestureCursor"></i>
+  </div>
+  <div id="flashlightAim" aria-hidden="true" hidden></div>
+</div>
+<div class="screen" id="executionOverlay" aria-hidden="true" hidden></div>
+<div class="screen" id="blindEffect" aria-hidden="true" hidden></div>
+<div class="screen shade" id="modal" hidden>
+  <section class="dialog" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <h2 id="modalTitle"></h2>
+    <div id="modalText"></div>
+    <div class="buttons" id="modalButtons"></div>
+  </section>
+</div>
+<script id="shift-engine">
+/* @ENGINE@ */
+</script>
+<script id="shift-client">
+/* @CLIENT@ */
+</script>
+</body>
+</html>
+
+
+

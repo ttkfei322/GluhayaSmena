@@ -42,8 +42,7 @@
       partition("z",33,56,x1,level,[[68,2.8]]);
       partition("z",50,x0,48,level,[[33.6,2.75,level?"pallet":null],[43,2.65]]);
       partition("z",50,56,x1,level,[[64,2.65],[73,2.75,level?null:"pallet"]]);
-      for(const stair of stairs)for(const side of [-1,1])
-        add(stair.x+side*stair.half,(stair.top+stair.bottom)/2,.18,stair.bottom-stair.top,.94,"houseRail",level);
+
     }
     partition("x",37.8,14,21,0,[[17.5,2.45,"pallet"]]);
     partition("x",44.2,14,21,0,[[17.5,1.95,"window"]]);
@@ -104,7 +103,15 @@
       const loftEnd=north+5.25,stairsEnd=loftEnd+5.6,lift=2.95;
       const stairs=[x-6,x+6];
       saloon={x,z,w,d,north,south,loftEnd,stairsEnd,lift,stairs};
-      sideWall(x,north,"z",w,6.6);
+      // Two independent storeys. The rear door is directly under the gallery.
+      saloon.deck={x0:x-w/2,x1:x+w/2,z0:north,z1:loftEnd,lift,
+        stairs:stairs.map(x=>({x,half:1.41,top:loftEnd,bottom:stairsEnd}))};
+      sideWall(x,north,"z",w,lift,{type:"door",mid:0,span:3.18});
+      const start=walls.length;
+      sideWall(x,north,"z",w,3.54,{type:"window",mid:3.82,span:2.22});
+      Object.assign(windows.at(-1),{level:1,variant:"balcony"});
+      for(const sign of [-1,1])block(x+sign*w/2,(north+loftEnd)/2,.66,loftEnd-north,3.50);
+      for(const wall of walls.slice(start))Object.assign(wall,{level:1,y:lift});
       sideWall(x,south,"z",w,3.55,{type:"door",mid:0,span:4.7});
       sideWall(x-w/2,z,"x",d,3.45,{type:"window",mid:4.6,span:2.08});
       sideWall(x+w/2,z,"x",d,3.45,{type:"pallet",mid:4.7,span:2.75});
@@ -118,10 +125,13 @@
       }
       const edge=x+w/2;
       block((from+edge)/2,loftEnd,edge-from,.21,.94,"loftRail");
-      block(x,z+3.58,2.38,1.34,1.16,"crate");
+      for(const o of walls)if(o.kind==="loftRail"){o.level=1;o.y=lift;}
+        else if(o.kind==="stairRail")o.level=null;
+      block(x-3.05,z+3.58,2.38,1.34,1.16,"crate");
+      relays.push({x:x-1.42,z:north+2.42,level:1});
       slabs.push({x,z:z+.65,w:w+1.1,d:d+2});
       buildings.push({x,z,w,d,kind:"saloon"});
-      return [{x:x+3.35,z:south-1.85},{x:x-3.40,z:south-1.85}];
+      return [];
     }
     function warehouse(){
       const x=39,z=42,w=20,d=18,h=5.35,west=x-w/2,east=x+w/2,north=z-d/2,south=z+d/2;
@@ -186,6 +196,36 @@
       return shuffled([place(5.9,4.5),place(3.2,7.2),place(-3.2,-6.8)]);
     }
 
+    function chaseTile(tile,paired){
+      const turn=Math.floor(random()*4),flip=random()<.5?-1:1;
+      const point=(u,v)=>{
+        u*=flip;
+        for(let i=0;i<turn;i++)[u,v]=[-v,u];
+        return {x:tile.x+u,z:tile.z+v};
+      };
+      const variant=paired?"switchback":"fork";
+      function span(u,v,axis,len,type,mid=0){
+        const {x,z}=point(u,v),horizontal=axis==="z";
+        if(turn%2)axis=horizontal?"x":"z";
+        const a=point(u+(horizontal?mid:0),v+(horizontal?0:mid));
+        sideWall(x,z,axis,len,number(2.98,3.42),type&&{type,mid:axis==="x"?a.z-z:a.x-x,span:type==="window"?2.06:2.62});
+        if(type)(type==="window"?windows:pallets).at(-1).variant=variant;
+      }
+      if(paired){
+        span(-1,-2.98,"z",12.3,"window",-1.92);
+        span(1,2.98,"z",12.3,"pallet",1.82);
+        span(-6.8,-1.47,"x",3.42);
+        span(6.8,4.23,"x",2.84);
+      }else{
+        span(-5.65,-1.35,"x",9.7,"window",-1.5);
+        span(-2.89,3.15,"z",5.92);
+        span(3.64,-.10,"x",10.9,"window",2.48);
+        span(3.64,-5.22,"z",7.94);
+      }
+      slabs.push({...tile,w:16.5,d:16.5});
+      return shuffled(paired?[point(-3.9,4.95),point(3.26,-5.1)]:[point(-3.1,5.30),point(5.75,-1.73)]);
+    }
+
     const tileIds=Array.from({length:rows*columns},(_,i)=>i);
     const pumpId=western?1:5;
     const layouts=shuffled(tileIds.filter(i=>i!==pumpId));
@@ -193,8 +233,8 @@
     const tiles=tileIds.map(i=>{
       const row=Math.floor(i/columns),col=i%columns,index=layouts.indexOf(i);
       const tile={x:(col+.5)*bayWidth+number(-.75,.75),z:(row+.5)*bayDepth+number(-.85,.85)};
-      const pads=i===pumpId?(western?saloonRoom({x:39,z:13.9}):warehouse()):index<5?room(tile,shedKinds[index]):yard(tile,index<8);
-      lamps.push({x:(col+.5)*bayWidth,z:row*bayDepth+3.1});
+      const pads=i===pumpId?(western?saloonRoom({x:39,z:13.9}):warehouse()):index<5?room(tile,shedKinds[index]):index<7?chaseTile(tile,index===6):yard(tile,index<9);
+      lamps.push({x:(col+.5)*bayWidth+(western&&i===pumpId?-6:0),z:row*bayDepth+3.1});
       return {row,pads};
     });
     // Service lanes join the larger tiles. Small barriers leave both ends open.
@@ -226,7 +266,7 @@
     const denseRow=pick([0,2]);
     const groups=rowsByTiles.flatMap((entries,row)=>entries.map((tile,i)=>({pads:tile.pads.filter(clearPad),row,i})))
       .sort((a,b)=>a.i-b.i||a.row-b.row);
-    const counts=Array(rows).fill(0);
+    const counts=[western?1:0,0,0];
     function placeRelays(index){
       if(relays.length===8)return true;
       if(relays.length+groups.length-index<8)return false;
