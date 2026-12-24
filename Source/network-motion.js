@@ -16,6 +16,10 @@
     const player={...b,poseTime:clock,elevation:blend(a.elevation??0,b.elevation??0,t),gaitBlend:blend(a.gaitBlend??0,b.gaitBlend??0,t),x:blend(a.x,b.x,t),z:blend(a.z,b.z,t),
       yaw:angle(a.yaw,b.yaw,t),cameraYaw:angle(a.cameraYaw??a.yaw,b.cameraYaw??b.yaw,t),
       cameraPitch:blend(a.cameraPitch??0,b.cameraPitch??0,t),gaitPhase:angle(a.gaitPhase,b.gaitPhase,t),gaitAngle:angle(a.gaitAngle,b.gaitAngle,t)};
+    if(a.blade&&b.blade&&a.blade.mode===b.blade.mode){
+      player.blade={...b.blade};
+      for(const k of ["aim","lift","x","y","z","vy"])if(Number.isFinite(a.blade[k]))player.blade[k]=blend(a.blade[k],b.blade[k],t);
+    }
     player.crouch=blend(a.crouch||0,b.crouch||0,t);
     if(a.action&&a.action===b.action)player.amount=blend(a.amount,b.amount,t);
     if(a.mother&&b.mother)player.mother={...b.mother,charge:blend(a.mother.charge,b.mother.charge,t)};
@@ -90,7 +94,8 @@
         const old=oldRockets.get(rocket.id);
         return old?{...rocket,x:blend(old.x,rocket.x,ratio),y:blend(old.y,rocket.y,ratio),z:blend(old.z,rocket.z,ratio)}:rocket;
       });
-      return {...latest,players,rockets,renderTime:this.clock,
+      const rifts=(latest.rifts??[]).map(q=>({...q,length:Math.max(0,Math.min(q.end,(this.clock-q.at)*35))}));
+      return {...latest,players,rockets,rifts,renderTime:this.clock,
         effectTime:latest.time+Math.min(.052,Math.max(0,now-this.receivedAt))};
     }
     replay(round,p,now,command,age){
@@ -173,6 +178,10 @@
         }
       }
       if(!frozen&&continuous&&!special){
+        if(latest.blade&&prior.blade&&latest.blade.mode===prior.blade.mode){
+          actor.blade={...latest.blade};
+          for(const k of ["aim","lift","x","y","z","vy"])if(Number.isFinite(prior.blade[k]))actor.blade[k]=blend(prior.blade[k],latest.blade[k],1-Math.exp(-step*46));
+        }
         if(latest.mother&&prior.mother&&latest.mother.charge>0)
           actor.mother={...latest.mother,charge:blend(prior.mother.charge,latest.mother.charge,1-Math.exp(-step*46))};
         if(latest.pulseCharge>0&&prior.chargeMode===latest.chargeMode)

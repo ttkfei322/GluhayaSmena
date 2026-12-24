@@ -14,7 +14,23 @@
     let offset,raise=0,center=.25,tilt=Math.PI/2,turn=yaw+Math.PI,forward=0,squash=1;
     let grab=0,tendrils=0,aim=0,shot=0,stomp=0,stepUp=0,grind=0,pounce=0,claws=0,wrap=0,cue=0;
     let eyeLocal,targetLocal,cut;
-    if(kind==="thing"){
+    if(kind==="prince"){
+      const deck=round.terrain.house??round.terrain.saloon?.deck;
+      const indoors=deck&&y<.4&&x>=deck.x0&&x<=deck.x1&&z>=deck.z0&&z<=deck.z1;
+      const rise=ease(t,1.55,3.8);
+      offset=-mix(distance,1.12,ease(t,0,.49));
+      center=.28+(indoors?2.05:2.81)*rise;
+      tilt=1.57-.24*rise;
+      forward=-.32*rise;
+      cue=.86;cut=1.47;wrap=ease(t,4.71,5.06);
+      if(t<cut){eyeLocal=[3.99,1.12,-.47];targetLocal=[0,1.16,-.54];}
+      else if(t<3.96){
+        eyeLocal=indoors?[1.25,2.94,1.42]:[.94,4.35+rise*1.66,1.4];
+        targetLocal=[0,.84+rise*(indoors?.94:1.55),-.54];
+      }else{
+        eyeLocal=[-4.62,1.55,.39];targetLocal=[0,1.81-.63*ease(t,4.96,6.38),-.42];
+      }
+    }else if(kind==="thing"){
       const up=ease(t,.56,2.14),released=progress(t,4.52,5.56),drop=released*released;
       offset=-mix(distance,.93,ease(t,.05,.79))-.19*ease(t,5.65,7);
       center=mix(.25,1.29,up)*(1-drop)+.24*drop;
@@ -73,7 +89,7 @@
       stepUp+=.08*ease(t,3.48,3.72)*(1-ease(t,3.75,4.01));
       if(t<cut){eyeLocal[0]+=.29*aim;eyeLocal[1]+=.083*recoil;}
       else{eyeLocal[0]-=.54*ease(t,cut,4.06);eyeLocal[2]-=.64*ease(t,4.22,7);targetLocal[1]-=.18*stomp;}
-    }else{
+    }else if(kind==="mother"){
       const k=progress(t,.31,1.36);
       raise=4*k*(1-k)*1.12-.13*ease(t,0,.24)*(1-ease(t,.24,.41))-.085*ring;
       const silk=ease(t,2.77,3.02)*(1-ease(t,4.9,5.25));

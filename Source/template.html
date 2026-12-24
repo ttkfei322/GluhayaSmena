@@ -105,7 +105,7 @@ h1{font-size:clamp(62px,9vw,132px);letter-spacing:-.085em;line-height:.83;margin
         <button class="role" id="hunter" aria-pressed="false">Контроллер</button>
       </div>
       <label class="solo-choice" id="soloKillerField" for="soloKiller" hidden>Контроллер
-        <select id="soloKiller"><option value="thing">Нечто</option><option value="prototype">Прототип</option><option value="mother">Мать</option></select>
+        <select id="soloKiller"><option value="thing">Нечто</option><option value="prototype">Прототип</option><option value="mother">Мать</option><option value="prince">Падший Принц</option></select>
       </label>
       <div class="buttons mode-list"><button class="primary" id="soloStart">Начать матч</button><button class="flat" id="soloBuild">Билд</button></div>
     </section>
@@ -115,7 +115,7 @@ h1{font-size:clamp(62px,9vw,132px);letter-spacing:-.085em;line-height:.83;margin
       </div>
       <div class="room-fields lobby-options" id="lobbyOptions">
         <label>Карта<select id="roomMap"><option value="random">Случайная</option><option value="station">Насосная станция</option><option value="west">Сухой Ручей</option><option value="house">Дом на отшибе</option></select></label>
-        <label id="roomKillerField">Контроллер<select id="roomKiller"><option value="thing">Нечто</option><option value="prototype">Прототип</option><option value="mother">Мать</option></select></label>
+        <label id="roomKillerField">Контроллер<select id="roomKiller"><option value="thing">Нечто</option><option value="prototype">Прототип</option><option value="mother">Мать</option><option value="prince">Падший Принц</option></select></label>
       </div>
       <div class="buttons room-actions">
         <button class="primary" id="createRoom">Создать за убийцу</button>
@@ -160,7 +160,7 @@ h1{font-size:clamp(62px,9vw,132px);letter-spacing:-.085em;line-height:.83;margin
   <div class="screen" id="markers" aria-hidden="true"></div>
   <div class="crosshair" id="crosshair" aria-hidden="true"></div>
   <div id="breachHint" hidden></div>
-  <div class="notice" id="notice" hidden></div>
+  <div id="dispatch" role="status"></div><div class="notice" id="notice" hidden></div>
   <div class="team" id="team">
     <div class="isolation-total" title="Всего посадок в изолятор">
       <span id="isolationIcon"></span><span>Изоляции</span><strong id="isolationCount">0</strong>

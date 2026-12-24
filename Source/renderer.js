@@ -4,7 +4,7 @@
   const {config}=root.ShiftEngine,materials=root.ShiftMaterials;
   const vertexSize=14;
   const palette={
-    ground:[.35,.405,.425],wall:[.41,.48,.48],trim:[.50,.59,.56],
+    ground:[.28,.365,.216],wall:[.41,.48,.48],trim:[.50,.59,.56],
     dark:[.16,.22,.27],machine:[.28,.45,.39],crate:[.65,.43,.26],
     pale:[.82,.88,.84],signal:[1,.57,.16],light:[.42,.84,.99],ready:[.47,.73,.62],
     active:[.61,.91,.77],blue:[.25,.62,.74],brown:[.51,.30,.15],slab:[.38,.435,.47]
@@ -377,13 +377,105 @@
       }
     }
   }
+  function roadside(mesh,b){
+    const {x,z,w,d,h,kind}=b,green=[.21,.38,.225],bark=[.30,.22,.164],alloy=[.38,.435,.42],oxide=[.57,.26,.12];
+    const v=(a,y,c)=>[x+a,y,z+c],ball=(pt,r,col,mat=wood)=>mesh.oval(pt,r,0,col,0,6,mat);
+    const pipe=(a,b,r,col,mat=wood)=>mesh.tube([a,b],[r,r],col,0,6,mat);
+    if(kind==="tree"){
+      const u=Math.sin(x*5.7+z);
+      mesh.tube([v(0,0,0),v(0,1.8,0),v(.22*u,3.8,.12),v(-.22,h+.45,0)],[.56,.36,.25,.04],bark,0,8,oldWood);
+      for(let j=0;j<6;j++){
+        const a=u+2.4*j,dx=Math.sin(a),dz=Math.cos(a),y=h-2.2+.41*j;
+        mesh.tube([v(0,y-1.42,0),v(dx*.77,y-.7,dz*.77),v(dx*1.63,y,dz*1.63)],[.154,.1,.036],bark,0,5,oldWood);
+        mesh.tube([v(dx*.26,.48,dz*.26),v(dx*.9,.02,dz*.9)],[.175,.025],bark,0,5,oldWood);
+        ball(v(dx*1.16,y+.48,dz*1.16),[1.46,1.09,1.49],tint(green,.77+j*.079+u*.16),mossSoil);
+      }
+      ball(v(0,h+.26,0),[1.47,1.21,1.52],tint(green,1.19),mossSoil);
+    }else if(kind==="cactus"){
+      const wide=Math.max(w,d)>1.45;
+      for(const j of wide?[-1,1]:[0]){
+        const a=w>d?j*w*.23:0,c=w>d?0:j*d*.23,H=h*(j<0?.77:1),r=wide?.29:.32;
+        const P=(u,y)=>v(a+(w>d?u:0),y,c+(w>d?0:u));
+        mesh.tube([P(0,0),P(0,H-.18),P(0,H)],[r,r,.07],green,0,10,mossSoil);
+        for(let i=0;i<7;i++)pipe(v(a+Math.sin(i*.898)*r,.08,c+Math.cos(i*.898)*r),v(a+Math.sin(i*.898)*r,H-.19,c+Math.cos(i*.898)*r),.019,[.46,.57,.27]);
+        for(const k of [-1,1]){
+          const y=H*(k===1?.37:.55),q=k*(wide?.44:.57);
+          mesh.tube([P(0,y),P(q,y+.14),P(q,y+.71),P(q,y+.78)],[.16,.144,.158,.04],green,0,7,mossSoil);
+          ball(P(q,y+.8),[.085,.102,.09],[.86,.24,.31]);
+        }
+        if(wide)ball(P(0,.35),[.52,.46,.51],[.48,.33,.23],stone);
+      }
+    }else if(kind==="boulder"||kind==="hedge"){
+      const hedge=kind==="hedge",col=hedge?green:[.42,.414,.393],mat=hedge?mossSoil:stone;
+      for(let i=-1;i<=1;i++)ball(v(i*w*.25,h*.36,i*d*.12),[w*.31,h*(i===0?.68:.53),d*.46],tint(col,1+i*.11),mat);
+      if(hedge)mesh.box(x,h*.42,z,w,h*.84,d*.93,green,0,0,0,mossSoil);
+    }else if(kind==="tank"){
+      const r=Math.min(w,d)*.47,C=(a,y,c)=>v(a*w,y,c*d);
+      const shell=(y1,y2,k,col)=>mesh.tube([C(0,y1,0),C(0,y2,0)],[r*k,r*k],col,0,12,rusted);
+      shell(.06,h-.19,1,alloy);ball(C(0,h-.19,0),[r,.245,r],alloy,rusted);
+      for(const y of [.23,h*.57,h-.29])shell(y,y+.074,1.06,oxide);
+      pipe(C(.37,.13,.31),C(.37,h+.18,.31),.092,oxide,iron);
+      pipe(C(.37,h+.18,.31),C(0,h+.18,0),.09,oxide,iron);
+      mesh.box(x,.12,z,w,.24,d,[.30,.33,.35],0,0,0,stone);
+      for(const sign of [-1,1])mesh.box(x+sign*(w/2-.16),h*.46,z,.19,h*.91,d-.18,alloy,0,0,0,rusted);
+    }else if(kind==="wagon"){
+      const timber=[.54,.34,.19],rim=[.24,.19,.15];
+      mesh.box(x,.77,z,w,.16,1.55,timber,.02,0,0,oldWood);
+      for(const side of [-1,1]){
+        for(let k=0;k<4;k++){
+          mesh.box(x,.93+k*.205,z+side*.716,w,.17,.1,timber,0,0,.03,oldWood);
+          mesh.box(x+side*1.85,.93+k*.205,z,.1,.17,1.54,timber,0,0,0,oldWood);
+        }
+        for(const a of [-1.57,0,1.57])mesh.box(x+a,1.22,z+.8*side,.095,1.1,.09,rim);
+        for(const a of [-1.25,1.25]){
+          const hub=v(a,.66,.923*side),pts=[];
+          for(let k=0;k<=16;k++){
+            const angle=k*Math.PI/8,pt=v(a+.637*Math.cos(angle),.66+.637*Math.sin(angle),.923*side);
+            pts.push(pt);if(k%2===0)pipe(hub,pt,.043,timber);
+          }
+          mesh.tube(pts,pts.map(()=>.071),rim,0,6,iron);ball(hub,[.145,.145,.16],oxide);
+        }
+      }
+      mesh.box(x+.54,1.36,z,1.11,1.02,1,[.42,.30,.18],.13,0,0,wood);
+    }else return false;
+    return true;
+  }
+  function footpaths(mesh,t){
+    // Wavering, eroded path edges. Grass follows the same lane mask.
+    let seed=t.seed>>>0;
+    const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+    for(const lane of t.lanes){
+      const {x,z,w,d}=lane,X=w>d,L=Math.max(w,d);
+      const at=(u,side)=>{
+        const shift=.54*Math.sin(u*.32)+.37*Math.sin(u*.46)+side*(1.46+rand()*.41);
+        return X?[x+u,.002,z+shift]:[x+shift,.004,z+u];
+      };
+      let a=at(-L/2,-1),b=at(-L/2,1);
+      for(let u=1;u<=L;u++){
+        const c=at(u-L/2,-1),e=at(u-L/2,1);
+        for(const q of [a,b,c,c,b,e])mesh.vertex(q,[.44,.357,.263],0,0,1,0,0,earth,q[0],q[2]);
+        a=c;b=e;
+      }
+    }
+    const grassMask=t.lanes.concat(t.slabs.filter(b=>b.w!==16.5&&b.w!==12.3));
+    for(let i=0;i<2140;i++){
+      const x=1+rand()*102,z=1+rand()*82;
+      if(grassMask.some(b=>Math.abs(x-b.x)<b.w/2&&Math.abs(z-b.z)<b.d/2))continue;
+      const col=tint([.28,.4,.18],.68+rand()*.67);
+      for(let j=0;j<7;j++){
+        const a=x+rand()*.68,b=z+rand()*.5;
+        mesh.flat([[a,0,b],[a+.042,0,b+.015],[a+rand()*.25,rand()*.21+.063,b+.08]],col,0);
+      }
+    }
+  }
   function floor(mesh,terrain,geometry=terrain.walls,round){
     skyline(mesh,terrain);
     if(terrain.house)houseInterior(mesh,round);
     const west=terrain.map==="west",m=paletteFor(terrain);
-    mesh.material=west?sand:terrain.house?mossSoil:slabs;
+    mesh.material=west?sand:mossSoil;
     mesh.box(config.width/2,-.282,config.depth/2,config.width,.55,config.depth,m.ground);
-    for(const {x,z,w,d} of terrain.lanes){
+    if(terrain.map==="station")footpaths(mesh,terrain);
+    else for(const {x,z,w,d} of terrain.lanes){
       if(west){
         const alongX=w>d;
         for(const lane of [-1,1])mesh.box(x+(alongX?0:lane*.94),-.011,z+(alongX?lane*.94:0),
@@ -397,12 +489,12 @@
           horizontal?1.1:.075,.019,horizontal?.075:1.1,m.signal,0,.12);
       }
     }
-    for(const {x,z,w,d} of terrain.slabs)mesh.box(x,-.003,z,w,.032,d,m.slab,0,0,0,west||terrain.house?oldWood:slabs);
-    if(terrain.house?.garden)houseGarden(mesh,terrain.house.garden);
+    for(const {x,z,w,d} of terrain.slabs)if(west||terrain.house||!((w===16.5&&d===16.5)||(w===12.3&&d===13.6)))mesh.box(x,-.003,z,w,.032,d,m.slab,0,0,0,west||terrain.house?oldWood:slabs);
+    if(terrain.house?.garden){houseGarden(mesh,terrain.house.garden);houseGarden(mesh,{x:52,z:69.8,w:59,d:15.5});}
     mesh.material=metal;
     for(const wall of geometry){
       const {x,z,w,d,h,kind}=wall,y=wall.y??0;
-      if(kind==="houseRail")continue;
+      if(kind==="houseRail"||roadside(mesh,wall))continue;
       if(kind==="lintel"){
         mesh.box(x,wall.y+h/2,z,w,h,d,m.wall,0,0,0,west?wood:stainedConcrete);
         mesh.box(x,wall.y+.045,z,w+.02,.087,d+.021,m.dark);
@@ -1592,9 +1684,212 @@
       }
     }
   }
+  // A ridged blade, blackened fuller, paired quillons and a ruby set in the guard.
+  function blackthorn(mesh,grip,axis,side,count=0,scale=1){
+    const a=norm(axis),n=norm(cross(a,side)),b=cross(n,a);
+    const P=(u,v=0,w=0)=>grip.map((x,i)=>x+scale*(a[i]*u+b[i]*v+n[i]*w));
+    const soot=[.078,.069,.096],steel=[.36,.34,.405],silver=[.65,.62,.65],vein=[.23+.186*count,.015,.048];
+    const glow=count===4?2.45:.12*count;
+    const pipe=(pts,rad,col,g=0,k=7)=>mesh.tube(pts,rad.map(v=>v*scale),col,g,k,iron);
+    pipe([P(-.35),P(.25)],[.044,.045],soot);
+    for(let i=0;i<8;i++)pipe([P(-.29+i*.059),P(-.28+i*.059)],[.05,.05],steel);
+    pipe([P(-.46),P(-.36),P(-.29)],[.003,.094,.035],silver,.03,5);
+    const steps=[[.19,.079],[.37,.163],[.51,.125],[.74,.116],[1.68,.083],[2.21,.002]];
+    for(const sign of [-1,1]){
+      pipe([P(.21),P(.27,sign*.15),P(.18,sign*.32),P(.08,sign*.36),P(.018,sign*.45)],[.081,.059,.034,.023,.002],steel,.06,6);
+      pipe([P(.29),P(.45,.18*sign),P(.62,.226*sign)],[.07,.041,.002],soot);
+      pipe([P(.3),P(.42,.131*sign),P(.61,.195*sign),P(.71,.176*sign)],[.05,.033,.019,.001],silver);
+      for(const face of [-1,1]){
+        for(let i=1;i<steps.length;i++){
+          const [u,r]=steps[i-1],[v,t]=steps[i];
+          const A=P(u,0,.052*face),B=P(u,r*sign),C=P(v,0,(i===5?.002:.052)*face),D=P(v,t*sign);
+          mesh.flat([A,B,C,B,D,C],sign*face===1?[.115+count*.083,.079,.12]:[.06+count*.063,.044,.065],glow*.42);
+          pipe([B,D],[.012,i===5?.001:.011],count===4?vein:steel,glow*.64,4);
+        }
+        pipe([P(.5,.054*sign,.048*face),P(.61,0,.058*face),P(.77,.03*sign,.05*face),P(1.7,0,.058*face)],[.013,.018,.012,.002],vein,glow,4);
+      }
+    }
+    mesh.oval(P(.26),[.101*scale,.101*scale,.101*scale],0,vein,.48+glow,8);
+  }
+  function princeModel(mesh,p,time,round,first=false){
+    const s=p.blade??{mode:"hand",aim:0,count:0,cast:-6,called:-6,rest:0},film=p.cinema;
+    const yaw=p.yaw,cs=Math.cos(yaw),sn=Math.sin(yaw),pitch=first?p.cameraPitch||0:0;
+    const base=p.cinematicY??(ShiftEngine.floorY(round.terrain,p)+ShiftEngine.skillLift(p));
+    const pt=(x,y,z)=>{
+      const a=first?1.77+(y-1.77)*Math.cos(pitch)+z*Math.sin(pitch):y;
+      const f=first?z*Math.cos(pitch)-(y-1.77)*Math.sin(pitch):z;
+      return [p.x+x*cs+f*sn,base+a,p.z+f*cs-x*sn];
+    };
+    const vec=(a,b)=>a.map((v,k)=>v-b[k]),mix=(a,b,t)=>a.map((v,k)=>v+(b[k]-v)*t);
+    const dusk=[.123,.133,.18],plate=[.234,.23,.294],edge=[.47,.45,.50],coal=[.066,.064,.086],brass=[.64,.47,.228],cloth=[.226,.036,.076];
+    const phase=p.gaitPhase??0,move=p.gaitBlend||0,sway=Math.sin(phase)*move;
+    const pose=attackPose(p,p.poseTime??round.time),age=round.time-s.cast;
+    const k=pose.type==="lunge"?pose.progress:0,wipe=pose.type==="wipe"?pose.progress:0;
+    const cast=s.wrath&&age<.67?1-smoothStep(age,.34,.67):0;
+    const both=film?1:Math.max(s.aim||0,wipe>0?1-smoothStep(wipe,.64,1):0,cast),raised=s.aim*(s.count===4?1:0);
+    const roll=.036*Math.sin(time*2.35)+.052*sway;
+    const bend=.16+.045*move+.05*k+.23*(p.pickup?p.amount:0)+.33*(p.board?.strike||0);
+    const bob=.027*Math.cos(phase*2)*move+Math.sin(time*2.31)*.009;
+    const W=(x,y,z)=>pt(x,y+bob,z+bend*Math.max(0,y-.97));
+    const tube=(pts,rad,col,g=0,mat=iron,num=8)=>mesh.tube(pts,rad,col,g,num,mat);
+    const ball=(q,a,b,c,col,g=0)=>mesh.oval(q,[a,b,c],yaw,col,g,9,iron);
+    const spike=(a,b,r,col)=>tube([a,mix(a,b,.41),b],[r,r*.61,.002],col,.015,iron,5);
+    if(!first){
+      for(const d of [-1,1]){
+        const v=d*sway,foot=pt(d*.188,.115+.18*Math.max(0,-d*Math.cos(phase))*move,v*.38);
+        const hip=W(d*.164,1.08,-.06),knee=pt(d*.202,.587+.082*Math.abs(v),.125+v*.211);
+        tube([hip,knee,foot],[.158,.127,.1],coal);
+        tube([mix(foot,knee,.14),mix(foot,knee,.84),knee],[.104,.151,.117],plate);
+        ball(knee,.147,.165,.159,dusk);spike(mix(knee,foot,.21),vec(knee,[-sn*.218,-.07,-cs*.218]),.09,edge);
+        ball(foot,.145,.116,.237,dusk);
+        spike(foot,vec(foot,[-sn*.36,.075,-cs*.36]),.111,plate);
+        for(let i=0;i<3;i++)tube([W(d*.19,1.17-i*.094,-.01),W(d*.24,1.01-i*.094,0)],[.143,.176],i===0?plate:dusk);
+        for(let j=0;j<4;j++){
+          const u=j*.102,trail=-.42-.27*move+.045*Math.sin(time*3+j*.9);
+          const A=W(d*u,1.965,-.12),B=W(d*(u+.112),1.965,-.12),C=W(d*(u+.12),.34+.089*(j%3),trail),D=W(d*(u+.246),.34+.089*((j+1)%3),trail-.02);
+          mesh.flat([A,B,C,B,D,C],j%2?cloth:[.133,.024,.047],.012);
+        }
+      }
+      tube([W(0,.965,0),W(0,1.27,0),W(0,1.79,0),W(0,1.96,0)],[.26,.224,.348,.172],dusk);
+      for(let j=0;j<5;j++){
+        const a=1.23+j*.122;
+        tube([W(0,a-.054,.023),W(0,a+.075,.021)],[.225+j*.022,.243+j*.023],j===0?coal:plate);
+        for(const d of [-1,1])tube([W(0,a-.041,.257+j*.027),W(.18*d,a+.029,.18+j*.027),W(.254*d,a+.097,.113)],[.016,.028,.011],j%2?edge:brass);
+      }
+      for(const d of [-1,1]){
+        ball(W(d*.385,1.822,roll*d),.275,.221,.284,plate);
+        for(let j=0;j<3;j++){
+          const x=d*(.321+.112*j),h=1.98-.042*j;
+          spike(W(x,h,roll*d),W(x+d*(.042+j*.068),h+.34-j*.048,roll*d-.14),.09,dusk);
+        }
+        tube([W(d*.186,1.97,.148),W(d*.433,1.921,.242),W(d*.656,1.779,.09)],[.043,.056,.008],edge);
+      }
+      ball(W(0,2.117,.076),.218,.269,.226,coal);
+      for(let d of [-1,1]){
+        for(let i=0;i<3;i++){
+          const x=(.06+i*.074)*d,tip=2.79-i*.136;
+          spike(W(x,2.25,.134-i*.09),W(x*(1.55+i*.24),tip,.03-.084*i),.093,plate);
+        }
+        tube([W(d*.006,2.244,.312),W(d*.156,2.28,.237),W(d*.203,2.19,.034)],[.039,.07,.07],plate);
+        spike(W(d*.136,2.094,.216),W(d*.048,1.867,.328),.087,dusk);
+        tube([W(.02*d,2.135,.3),W(.148*d,2.135,.245),W(.20*d,2.154,.128)],[.016,.023,.013],edge);
+      }
+      spike(W(0,2.25,.30),W(0,1.908,.39),.057,edge);
+      for(let i=0;i<5;i++)tube([W((i-2)*.034,2.087,.312),W((i-2)*.026,1.958,.347)],[.01,.006],plate);
+      ball(W(-.084,2.179,.31),.062,.023,.028,[1,.51,.015],2.65);
+      ball(W(-.087,2.179,.335),.013,.035,.01,[1,.92,.45],2.94);
+    }
+    let g=first?[.435,1.454,.753]:[.53,1.06+.066*sway,.02-.206*sway],
+        dir=first?[.244,.81,.45]:[.098,-.456,-.888];
+    if(k>0){
+      const swing=smoothStep(k,.13,.98),weight=p.attackMode?smoothStep(k,0,.14):pose.amount;
+      g=mix(g,mix([.47,1.78,.57],[-.377,1.235,.814],swing),weight);
+      dir=mix(dir,[.71-1.52*swing,.86-1.46*swing,.13+.74*Math.sin(Math.PI*swing)],weight);
+    }else if(wipe>0){
+      const swing=smoothStep(wipe,.3,.49),reset=smoothStep(wipe,.63,1);
+      g=mix([-.373+.744*swing,1.44+.082*Math.sin(wipe*9),.825],g,reset);
+      dir=mix([-.82+1.66*swing,.29,.45],dir,reset);
+    }else if(cast){
+      g=mix(g,[.4-.8*smoothStep(age,0,.32),1.42,.84],cast);
+      dir=mix(dir,[.85-1.78*smoothStep(age,0,.32),.58-1.28*smoothStep(age,0,.32),.46],cast);
+    }else if(s.aim){
+      g=mix(g,[.133+.215*raised,1.49+.039*raised,.89],s.aim);
+      dir=mix(dir,[.32*raised,raised||(first?.082:Math.sin(p.cameraPitch)),1-.7*raised],s.aim);
+    }else if(s.mode!=="hand"){
+      const reach=s.mode==="pull"||s.mode==="back"?1:1-smoothStep(age,.11,.43);
+      g=mix([.509,1.20,.42],[.254,1.734,.96],reach);
+    }
+    if(p.board)g=[.37,1.26-.5*p.board.strike,.64];
+    if(p.pickup)g=[.41,1.16+.46*p.amount,.55];
+    let grip=pt(...g),axis=norm(vec(pt(...g.map((v,i)=>v+dir[i])),grip)),side=[cs,0,-sn];
+    if(film){
+      const rise=smoothStep(film.t,1.55,3.8),end=smoothStep(film.t,5.08,6.65),stab=smoothStep(film.t,.37,.87);
+      const hand=mix(W(.07,1.35,.67),W(.04,2.08,.41),rise);
+      grip=mix(hand,W(.42,.99,.32),end);
+      const through=norm(vec(film.torso,grip));
+      axis=norm(mix(mix([sn,.84,cs],through,stab),[sn*.82,-.43,cs*.82],end));
+    }
+    for(const d of [-1,1]){
+      const arm=W(d*(first?.395:.405),first?1.34:1.75,first?.092:.01);
+      const hand=d===1?grip:mix(W(-.477,1.04-.048*sway,.166+.192*sway),vec(grip,axis.map(v=>v*.219)),both);
+      const elbow=mix(arm,hand,.49);
+      elbow[0]+=cs*.179*d;elbow[2]-=sn*.179*d;elbow[1]-=.167;
+      tube([arm,elbow,hand],[.124,.097,.083],coal);
+      ball(elbow,.134,.131,.126,plate);
+      for(let j=0;j<3;j++)tube([mix(elbow,hand,.09+j*.232),mix(elbow,hand,.4+j*.232)],[.15-j*.013,.113-j*.01],j===1?dusk:plate);
+      ball(hand,.103,.119,.122,dusk);
+      for(let j=-1;j<3;j++)ball(vec(hand,[0,j*.042,-.067]),.085,.024,.061,plate);
+    }
+    if(s.mode==="hand"||film){
+      blackthorn(mesh,grip,axis,side,cast?4:s.count,first?.70:1);
+      const fling=smoothStep(wipe,.34,.47)*(1-smoothStep(wipe,.47,.71));
+      if(fling)for(let i=0;i<11;i++){
+        const dist=(first?.72:1.04)+.24*Math.sin(i),age=(wipe-.34)*4.8;
+        const drop=grip.map((v,k)=>v+axis[k]*dist+side[k]*age*(.52+i*.046));
+        drop[1]+=age*(.24*Math.cos(i)-.49*age);
+        const size=.026*fling;mesh.oval(drop,[size*1.6,size,size],yaw,[.65,.016,.046],.21,5);
+      }
+    }
+  }
+  function looseBlade(mesh,round){
+    const h=round.players[0],s=h.blade;
+    if(!s||s.mode==="hand")return;
+    const axis=norm(s.mode==="back"?[s.x-h.x,s.y-1.6-ShiftEngine.floorY(round.terrain,h),s.z-h.z]:
+      s.mode==="land"&&s.y<=.1?[s.vx*.008,-1,s.vz*.008]:[s.vx,s.mode==="fly"?s.vy:-3,s.vz]);
+    const v=round.players[s.target],pos=v?[v.x,ShiftEngine.floorY(round.terrain,v)+(v.status==="up"?1.07:.23),v.z]:[s.x,s.y,s.z];
+    const g=pos.map((q,i)=>q-axis[i]*(v?1.32:2.13));
+    blackthorn(mesh,g,axis,norm([axis[2],0,-axis[0]]),s.count);
+    if(s.mode==="pull"){
+      const tip=[h.x,ShiftEngine.floorY(round.terrain,h)+1.62,h.z];
+      mesh.tube([tip,g],[.016,.03],[.98,.09,.16],1.3,5);
+    }
+  }
+  function riftMarks(mesh,r,camera){
+    const deck=r.terrain.house??r.terrain.saloon?.deck;
+    for(const a of r.rifts??[]){
+      const reach=a.length;
+      const at=(d,u,level,y=0)=>[a.x+d*a.dx+u*a.dz,.063+level+y,a.z+d*a.dz-u*a.dx];
+      const strip=(p,q,v,w,c,alpha)=>mesh.flat([p,q,v,v,q,w],c,alpha);
+      const levels=deck?[0,deck.lift]:[0];
+      for(const level of levels){
+        for(let i=0;i<reach;i+=1){
+          const j=Math.min(i+1,reach),P=(d,u,y)=>at(d,u,level,y);
+          const [x,,z]=P(i,0);
+          if(level&&(x<deck.x0||x>deck.x1||z<deck.z0||z>deck.z1))continue;
+          if(Math.hypot(x-camera.eye[0],z-camera.eye[2])>54)continue;
+          const red=[.93,.031,.18],q=.46*Math.sin(i*53),w=.46*Math.sin((i+1)*53);
+          strip(P(i,-2),P(i,2),P(j,-2),P(j,2),[.265,.019,.116],.41);
+          strip(P(i,q),P(i,q+.124),P(j,w),P(j,w+.124),red,.94);
+          for(const d of [-1,1]){
+            strip(P(i,2*d),P(i,1.951*d),P(j,2*d),P(j,1.951*d),red,.73);
+            strip(P(i,q),P(i,q+.042),P(j,d*1.72),P(j,d*1.73),red,.74);
+          }
+          if(reach<a.end&&j>=reach){
+            strip(P(j,-2),P(j,2),P(j,-2,2.4),P(j,2,2.4),red,.31);
+            for(let k=-8;k<=8;k++)mesh.flat([P(j,k*.25),P(j,k*.25+.1),P(j-.5,k*.24,1.96+.62*Math.sin(k*14+i))],[1,.2,.3],.95);
+          }
+        }
+      }
+    }
+  }
+  function requiem(mesh,f){
+    const amount=smoothStep(f.t,4.76,6.52);
+    for(let i=0;i<34;i++){
+      const a=i*2.399,r=Math.sqrt(i+1)*.178,g=amount*smoothStep(f.t,4.74+i*.026,5.68+i*.028);
+      if(g<.01)continue;
+      const h=g*(.24+.18*Math.sin(i*5)**2),P=(x,y,z)=>f.spot(Math.sin(a)*r+x,y,Math.cos(a)*r+z);
+      mesh.tube([P(0,0,0),P(0,h,0)],[.016,.009],[.16,.41,.26],.15,4);
+      for(let j=0;j<5;j++){
+        const angle=j*1.257;
+        mesh.oval(P(.05*g*Math.sin(angle),h,.05*g*Math.cos(angle)),[.032*g,.029*g,.063*g],angle,i%3?[1,.83,.66]:[.86,.42,.88],.61,5);
+      }
+      mesh.oval(P(0,h+.017,0),[.037,.037,.037],0,[1,.6,.05],.81,5);
+    }
+  }
   function model(mesh,p,time,round){
     if(["out","escaped"].includes(p.status))return;
     const hunter=p.id===0;
+    if(hunter&&p.killer==="prince"){princeModel(mesh,p,time,round);return;}
     if(hunter&&p.killer==="prototype"){prototypeModel(mesh,p,time,round);return;}
     if(hunter&&p.killer==="mother"){motherModel(mesh,p,time,round);return;}
     const pose=hunter?attackPose(p,p.poseTime??round.time):null;
@@ -1871,6 +2166,7 @@
     model(mesh,actor,time,round);
     if(f.wrap<.97)model(mesh,{...target,x:victim[0],z:victim[2],yaw:f.turn,cameraYaw:f.turn,cameraPitch:0,
       cinemaVictim:f,gaitBlend:0,hitUntil:0,webbed:false,palletGesture:null,action:"",vault:null,item:null},time,round);
+    if(f.kind==="prince")requiem(mesh,f);
     if(f.kind==="mother"&&f.wrap>0){
       const knots=[];
       for(let k=0;k<=Math.floor(164*f.wrap);k++){
@@ -1909,8 +2205,8 @@
     }
     const age=t-f.cue;
     if(age>=0&&age<.57){
-      const burst=f.kind==="thing"?f.torso:f.spot(0,.17,.13);
-      const color=f.kind==="thing"?[.52,.17,.24]:f.kind==="prototype"?[.91,.54,.30]:[.60,.56,.47];
+      const burst=f.kind==="thing"||f.kind==="prince"?f.torso:f.spot(0,.17,.13);
+      const color=f.kind==="thing"||f.kind==="prince"?[.52,.17,.24]:f.kind==="prototype"?[.91,.54,.30]:[.60,.56,.47];
       for(let i=0;i<10;i++){
         const a=i*2.39,r=age*(.85+(i%4)*.36),x=burst[0]+Math.sin(a)*r,z=burst[2]+Math.cos(a)*r;
         const y=burst[1]+age*(.68+i%3*.38)-age*age*1.28;
@@ -2009,11 +2305,13 @@
         mesh.box(...point(.14,h-.073,z+.095),.30,.07,.415,[.105,.107,.099],b.yaw,0,0,rubber);
       }
       const baseY=ShiftEngine.floorY(terrain,player)+ShiftEngine.skillLift(player),pose=attackPose(player,player.poseTime??round.time);
-      if(player.killer==="mother")motherFirstPerson(mesh,player,player.poseTime??round.time,player.yaw,player.board?0:player.cameraPitch??0,baseY);
+      if(player.killer==="prince")princeModel(mesh,player,time,round,true);
+      else if(player.killer==="mother")motherFirstPerson(mesh,player,player.poseTime??round.time,player.yaw,player.board?0:player.cameraPitch??0,baseY);
       else if(player.killer==="prototype")prototypeArms(mesh,player,player.yaw,baseY,pose,true,time);
       else actionRig(mesh,player,player.yaw,baseY,pose,true,time);
     }
     drawRockets(mesh,round);
+    if(!film&&round.players[0].blade)looseBlade(mesh,round);
     if(terrain.map==="west")rollTumbleweed(mesh,terrain,round.time);
     const h=round.players[0];
     if(h.attackMode){
@@ -2077,6 +2375,20 @@
         mesh.vertex(center,col,intensity);mesh.vertex(prev,col,0);mesh.vertex(next,col,0);
         prev=next;
       }
+    }
+    const knight=round.players[0];
+    if(knight.blade&&round.execution==null&&Math.hypot(knight.x-eye[0],knight.z-eye[2])>.44){
+      const vx=Math.sin(knight.yaw),vz=Math.cos(knight.yaw),y=ShiftEngine.floorY(round.terrain,knight)+knight.blade.lift+2.084;
+      for(let i=0;i<22;i++){
+        const t=(i/22+time*.62)%1,drift=.22*Math.sin(5*t+time)*t+(i%2?.07:-.07),f=.525+.49*t;
+        haze(knight.x+vx*f+vz*drift,y+.5*t*t-.08*Math.sin(5*t),knight.z+vz*f-vx*drift,.088+.24*t,.081+.18*t,[.65,.66,.72],.24*(1-t),2);
+      }
+      haze(knight.x+.52*vx-.087*vz,y+.09,knight.z+.52*vz+.087*vx,.21,.08,[1,.63,.055],.83);
+    }
+    if(knight.blade&&round.execution){
+      const ex=round.execution,age=(round.presentationTime??round.time)-ex.at;
+      const shine=smoothStep(age,3.91,4.78)*(1-smoothStep(age,5.21,6.34));
+      if(shine>0)for(let i=0;i<34;i++)haze(ex.x-.38*Math.sin(ex.yaw),ex.y+i*.22,ex.z-.38*Math.cos(ex.yaw),.81-i*.009,.62,[1,.854,.56],shine*.345);
     }
     for(const [x,y,z,color,size] of lamps){
       const depth=view(x,y,z);
@@ -2593,6 +2905,7 @@
         const marks=markMesh;marks.reset();groundMarks(marks,round,eye);
         relaySparks(marks,round,camera);
         atmosphere(marks,round,camera,practicalLights,time);
+        if(round.rifts?.length)riftMarks(marks,round,camera);
         if(round.terrain.map==="west")blowingSand(marks,round,camera,time);
         const help=player?.id===viewerId&&ShiftEngine.combatAidTarget(round,player);
         if(help)aidGroundLine(marks,round,player,help,time);
@@ -2658,7 +2971,8 @@
         const trapped=viewerId===0&&player.upgrade==="inMyWeb"&&(round.webAreas??[]).length>0;
         const help=viewerId>0&&E.combatAidTarget(round,player);
         const streak=viewerId===0&&(player.perk.streakUntil??0)>round.time;
-        if(aid||vigilance||trapped||help||streak){
+        const cursed=viewerId===0&&!!player.blade;
+        if(aid||vigilance||trapped||help||streak||cursed){
           const auras=markMesh,terrain=round.terrain,walls=E.visibilityVolumes(round);
           const view={x:eye[0],y:eye[1],z:eye[2]},floor=E.floorY(terrain,player);
           const hidden=(p,y,range,ignore=null)=>{
@@ -2683,11 +2997,12 @@
             }
             flush(1);
           }
-          if(trapped||streak){
+          if(trapped||streak||cursed){
             auras.reset();auras.detail=6;
             for(const survivor of round.players.slice(1)){
               if(["out","escaped"].includes(survivor.status))continue;
               const caught=trapped&&["up","down"].includes(survivor.status)&&E.webZoneAt(round,survivor);
+              if(cursed&&(E.boundVictim(round,survivor)||E.inRift(round,survivor))){model(auras,survivor,time,round);continue;}
               if(!caught&&!streak)continue;
               const height=E.floorY(terrain,survivor)+(survivor.status==="down"?.26:1.04);
               if(hidden(survivor,height,caught?65:40))model(auras,survivor,time,round);
@@ -2723,15 +3038,15 @@
     }
     function portrait(hero,picture,yaw=.09,stage=false){
       lastPortrait=[hero,picture,yaw,stage];
-      const size=canvas.width,height=canvas.height,head=stage==="hud",eye=head?[.09,1.66,.84]:hero===-3?[.68,2.65,5.25]:hero<0?[.6,1.65,3.69]:[.43,1.39,stage?2.64:3.02];
-      const camera=getCamera(eye,[0,head?1.625:hero===-3?.98:hero<0?1.23:.86,0],size/height);
+      const size=canvas.width,height=canvas.height,head=stage==="hud",eye=head?[.09,1.66,.84]:hero===-4?[1.08,1.74,4.11]:hero===-3?[.68,2.65,5.25]:hero<0?[.6,1.65,3.69]:[.43,1.39,stage?2.64:3.02];
+      const camera=getCamera(eye,[0,head?1.625:hero===-4?1.375:hero===-3?.98:hero<0?1.23:.86,0],size/height);
       gl.viewport(0,0,size,height);setDisplay(picture,stage?[.086,.034,.144]:[.087,.041,.134]);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       gl.uniformMatrix4fv(uniform.uView,false,camera.view);
       gl.uniformMatrix4fv(uniform.uProj,false,camera.proj);
       gl.uniform3fv(uniform.uEye,eye);gl.uniform1f(uniform.uTime,0);
       gl.uniform1i(uniform.uLightCount,0);gl.uniform1f(uniform.uEnvironment,3);gl.uniform1f(uniform.uDeckHeight,0);gl.uniform4f(uniform.uStain,0,0,0,0);
       const state=portraitMesh;state.reset();state.detail=16;
-      const actor={id:hero<0?0:1,killer:hero===-3?"mother":hero===-2?"prototype":"thing",hero,x:0,z:0,yaw,status:"up",hp:2};
+      const actor={id:hero<0?0:1,killer:hero===-4?"prince":hero===-3?"mother":hero===-2?"prototype":"thing",hero,x:0,z:0,yaw,status:"up",hp:2};
       if(stage&&!head){
         state.oval([0,-.013,.11],[1.08,.015,.68],0,[.043,.045,.043],0,16);
         state.oval([0,-.010,.11],[.57,.013,.37],0,[.024,.030,.029],0,14);

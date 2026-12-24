@@ -26,13 +26,17 @@
     if(!audio){audio=new Context();soundscape=new ShiftSoundscape(audio);soundscape.volume(volume,true);}
     if(audio.state==="suspended")audio.resume().catch(()=>{});
   }
-  let usePress=0,strikePress=0,confirmPress=0,aimRelease=0,skillPress=0,skillRelease=0,showShapes=false;
+  let recallPress=0,usePress=0,strikePress=0,confirmPress=0,aimRelease=0,skillPress=0,skillRelease=0,showShapes=false;
   let network=null,onlineReady=false,soloId=1,buildStageRole=null,nativeFullscreen=false;
   const maps={house:"Дом на отшибе",west:"Сухой Ручей",station:"Насосная станция"};
-  const powers={thing:{title:"Импульс",lines:["Нечто рывком преодолевает до 13,2 м. Если первый рывок прошёл без попадания, в течение 1,5 с можно подготовить второй рывок на 8 м.","На пути импульса Нечто перескакивает через окно или ломает сброшенную паллету. Попадание завершает серию. Перезарядка 10 с."]},
+  const powers={prince:{title:"Проклятый меч",lines:[
+      "Скорость 4,6 м/с. Радиус террора 40 м. Зажмите ПКМ и нажмите ЛКМ для броска. При горизонтальном прицеле меч упадёт в 10 м. Во время прицеливания и секунду после броска скорость ниже на 15%.",
+      "Без меча нельзя атаковать. Через 4 с нажмите клавишу приседания (по умолчанию Ctrl). Меч тянет пронзённого выжившего 2 с со скоростью 4 м/с, затем возвращается со скоростью 25 м/с. Вы видите ауру носителя.",
+      "Гнев тьмы. После четырёх попаданий броском ПКМ поднимает Принца на 4 м или до потолка. ЛКМ выпускает раскол шириной 4 м со скоростью 35 м/с. Фронт сбивает с ног сквозь стены и этажи. След раскрывает ауры до конца матча."
+    ]},thing:{title:"Импульс",lines:["Нечто рывком преодолевает до 13,2 м. Если первый рывок прошёл без попадания, в течение 1,5 с можно подготовить второй рывок на 8 м.","На пути импульса Нечто перескакивает через окно или ломает сброшенную паллету. Попадание завершает серию. Перезарядка 10 с."]},
     prototype:{title:"Ракетница",lines:["Прототип за 0,8 с поднимает ракетницу. Снаряд летит со скоростью 60 м/с и ранит цель. Откат 8 с. При попадании по выжившему Прототип 1,8 с встряхивает ствол и движется на 60% медленнее.","Каждая отправка в изолятор даёт пробивной заряд. Он проделывает проход во внутренней стене или перекрытии. Пол под реле укреплён."]},
     mother:{title:"Паучий прыжок",lines:["Мать цепляется за стену в пределах 15 м. Удерживайте подготовку 1 секунду и подтвердите прыжок. При подготовке скорость 3,8 м/с.","На стене Мать остаётся на месте. Наведитесь на землю в радиусе 18 м, подготовьте спрыгивание за 0,3 с и подтвердите. Полёт длится 0,5 с. Выжившие видят зону приземления. В радиусе 3 м Мать ранит и опутывает паутиной. Откат 6 с. Если прыжок нанёс урон, Мать 1,8 с протирает клешни и движется на 60% медленнее.","Паутина замедляет на 5% и выдаёт тихим стрекотом. Выживший может снять её, удерживая кнопку атаки 5 секунд. При этом скорость составляет 3,7 м/с. Взаимодействия сбрасывают прогресс."]}};
-  const portraitFor=kind=>kind==="mother"?-3:kind==="prototype"?-2:-1;
+  const portraitFor=kind=>kind==="prince"?-4:kind==="mother"?-3:kind==="prototype"?-2:-1;
   const fallbackMessage="Для игры требуется поддержка WebGL. Управление рассчитано на клавиатуру и мышь.";
   const stateNames={up:"В строю",down:"Сбит",held:"В изоляторе",carried:"Захвачен",out:"Выбыл",escaped:"Эвакуирован"};
   const teamRows=[];
@@ -54,7 +58,7 @@
   const defaultKeys={forward:"KeyW",back:"KeyS",left:"KeyA",right:"KeyD",walk:"ShiftLeft",crouch:"ControlLeft",emotes:"KeyG",use:"KeyE",
     strike:"Mouse0",aim:"Mouse2",breach:"KeyQ",skill:"KeyF",cameraLeft:"ArrowLeft",cameraRight:"ArrowRight",
     cameraUp:"ArrowUp",cameraDown:"ArrowDown",spectate:"KeyC",shapes:"KeyV"};
-  const controlNames={forward:"Вперёд",back:"Назад",left:"Влево",right:"Вправо",walk:"Медленный шаг",crouch:"Присесть",emotes:"Колесо эмоций",use:"Взаимодействие",
+  const controlNames={forward:"Вперёд",back:"Назад",left:"Влево",right:"Вправо",walk:"Медленный шаг",crouch:"Присесть / вернуть меч",emotes:"Колесо эмоций",use:"Взаимодействие",
     strike:"Удар / подтверждение",aim:"Способность / предмет",breach:"Взвод пробивной ракеты",skill:"Активный навык",cameraLeft:"Камера влево",cameraRight:"Камера вправо",
     cameraUp:"Камера вверх",cameraDown:"Камера вниз",spectate:"Следующий игрок",shapes:"Хитбоксы"};
   const allowedCode=code=>typeof code==="string"&&/^(?:Key[A-Z]|Digit[0-9]|Numpad[0-9]|Arrow(?:Left|Right|Up|Down)|Shift(?:Left|Right)|Control(?:Left|Right)|Space|Enter|Mouse[0-4]|Home|End|PageUp|PageDown|Insert|Delete|Backspace|BracketLeft|BracketRight|Comma|Period|Slash|Semicolon|Quote|Minus|Equal)$/.test(code);
@@ -275,7 +279,7 @@
         node.onclick=()=>{loadout[selected]=skill.id;renderSlots(node.id);};
         item.append(node,caption);picker.append(item);
       }
-      if(role==="killer")grid.append(choicePicker("Улучшение · "+E.hunterName(kind),E.upgrades[kind],upgrades[kind],value=>{upgrades[kind]=value;},true));
+      if(role==="killer"&&E.upgrades[kind])grid.append(choicePicker("Улучшение · "+E.hunterName(kind),E.upgrades[kind],upgrades[kind],value=>{upgrades[kind]=value;},true));
       grid.append(slots,heading,picker,details);
       if(role==="survivor")grid.append(itemPicker(item,value=>{item=value;}));
       grid.append(note);
@@ -311,8 +315,8 @@
     const drawPreview=portraitDrag(()=>modelMode===0?Number(hero.value):-modelMode);
     hero.onchange=()=>{modelMode=0;modelToggle.textContent="Посмотреть Нечто";drawPreview();};
     modelToggle.onclick=()=>{
-      modelMode=(modelMode+1)%4;
-      modelToggle.textContent=["Посмотреть Нечто","Посмотреть Прототипа","Посмотреть Мать","Вернуться к выжившему"][modelMode];
+      modelMode=(modelMode+1)%5;
+      modelToggle.textContent=["Посмотреть Нечто","Посмотреть Прототипа","Посмотреть Мать","Посмотреть Принца","Вернуться к выжившему"][modelMode];
       drawPreview();
     };
     name.type="text";name.maxLength=40;name.value=profile.nickname;name.placeholder="Имя персонажа";
@@ -495,6 +499,8 @@
       "Короткое нажатие ЛКМ — быстрый удар. Для длинного выпада удерживайте ЛКМ и ведите цель камерой. Отпустите кнопку, чтобы завершить выпад раньше.",
       "Нажмите "+labelKey("use")+" рядом с лежащим выжившим, чтобы поднять его за 2 с. Ослепление фонариком при подъёме или переноске освобождает пленника.",
       "Удерживайте "+labelKey("crouch")+" для приседания. Зажмите "+labelKey("emotes")+", выберите жест мышью и отпустите. Можно продолжать движение.",
+      "Радиус террора — 32 м. У Падшего Принца — 40 м. Гул открытого люка слышен в пределах 16 м.",
+      "Падший Принц · Проклятый меч",...powers.prince.lines,
       "Нечто. ЛКМ — выпад щупальцем, направление можно менять камерой. Удерживайте ПКМ 0,8 с и подтвердите ЛКМ. Первый импульс проносит Нечто на 13,2 м, повторный — на 8 м. После первого рывка без попадания на повтор даётся 1,5 с. Попадание завершает серию. Откат — 10 с.",
       "Нечто перескакивает через окно и ломает сброшенную паллету на пути импульса. После серии оно замедляется на 20% на 1 с.",
       "Прототип. ЛКМ — выпад проводами. ПКМ поднимает ракетницу за 0,8 с, ЛКМ запускает ракету со скоростью 60 м/с. Откат — 8 с. При взводе и в течение 1 с после выстрела Прототип движется на 20% медленнее. При попадании по выжившему замедление сменяется на 60% на 1,8 с.",
@@ -511,9 +517,10 @@
       return;
     }
     resultShown=false;lastHeartbeat=-10;$("pulseAnchor").hidden=true;
-    gestureSeq=gesture=0;usePress=0;strikePress=0;confirmPress=0;aimRelease=0;skillPress=0;skillRelease=0;
+    gestureSeq=gesture=0;recallPress=0;usePress=0;strikePress=0;confirmPress=0;aimRelease=0;skillPress=0;skillRelease=0;
     playerId=id;simulation=round;local=isLocal;paused=false;watching=null;lastEvent=0;lastHud=0;lastMarkers=0;
     drawScale=1;frameMean=1/60;scaleChecked=performance.now()/1000;
+    $("dispatch").replaceChildren();
     look.yaw=round.players[id].cameraYaw??round.players[id].yaw;look.pitch=id?-.19:-.02;noticeUntil=0;
     clearInput();hud.hidden=false;lobby.hidden=true;modal.hidden=true;
     executionSeen=null;if(soundscape)soundscape.executionCue=null;$("executionOverlay").hidden=true;
@@ -644,7 +651,7 @@
     const active=!paused&&modal.hidden&&!simulation.execution;
     const has=action=>active&&held(action);
     return E.input({yaw:look.yaw,pitch:look.pitch,move:Number(has("forward"))-Number(has("back")),
-      strafe:Number(has("right"))-Number(has("left")),use:has("use"),walk:has("walk"),crouch:playerId>0&&has("crouch"),gesture,gestureSeq,
+      strafe:Number(has("right"))-Number(has("left")),use:has("use"),walk:has("walk"),crouch:has("crouch"),recallPress,gesture,gestureSeq,
       aim:playerId===0&&has("aim"),itemHeld:playerId>0&&has("aim"),breachAim:playerId===0&&has("breach"),strikeHeld:playerId===0&&has("strike"),brush:playerId>0&&has("strike"),strikePress,confirmPress,aimRelease,skillHeld:has("skill"),skillPress,skillRelease});
   }
   function message(text,t){
@@ -659,16 +666,33 @@
   }
   const alertNames={repair:"Реле заведено",fastWindow:"Прыжок в окно",pallet:"Доска сброшена",
     fastPallet:"Прыжок через доску",isolate:"Посадка в изолятор"};
+  const dispatchIcons={
+    hatchOpen:"M3 19h18l-3-7H6z M6 12V4l12-2v10 M12 11V5m-3 3 3-3 3 3",
+    hatchClosed:"M2 19h20l-4-7H6z M12 2v8M8 6l4 4 4-4 M9 16h6",
+    power:"M14 1 4 14h7l-1 9 10-13h-7z",
+    out:"M6 17Q0 14 4 7Q7 1 14 3Q22 4 21 12Q21 15 18 17V21H6Z M9 11a1 1 0 1 0 0 .1 M16 11a1 1 0 1 0 0 .1 M10 18v3m4-3v3",
+    steel:"M12 2 9 7v9h6V7z M5 13l4 3h6l4-3 M12 16v6"
+  };
+  function dispatch(type,label,t){
+    const row=document.createElement("div");row.dataset.end=t+4;
+    row.innerHTML='<svg viewBox="0 0 24 24"><path d="'+dispatchIcons[type]+'"/></svg>';
+    const name=document.createElement("span");name.textContent=label;row.append(name);
+    $("dispatch").append(row);
+  }
   function events(round,player,t){
+    for(const row of Array.from($("dispatch").children))if(t>+row.dataset.end)row.remove();
     for(const entry of round.events){
       if(entry.id<=lastEvent)continue;
       lastEvent=entry.id;
       if(round.time-entry.time>1.8)continue;
       const nameLocal=round.players[entry.a]?.name||"Игрок";
-      const names={hatchOpen:"Открылся люк",hatchClosed:"Люк закрыт · шлюзы под напряжением",hatchExit:nameLocal+" сбегает через люк",repair:"Реле настроено",power:"Шлюзы под напряжением",gate:"Один из шлюзов открыт",
+      const names={hatchOpen:"Открылся люк",hatchClosed:"Люк закрыт",steel:"Гнев тьмы заряжен",hatchExit:nameLocal+" сбегает через люк",repair:"Реле настроено",power:"Шлюзы под напряжением",gate:"Один из шлюзов открыт",
         hold:nameLocal+" в изоляторе",rescue:nameLocal+" снова в строю",exit:nameLocal+" покидает станцию",
-        out:nameLocal+" выбывает",struggle:nameLocal+" вырывается"};
-      if(names[entry.type])message(names[entry.type],t);
+        out:nameLocal+" погибает",struggle:nameLocal+" вырывается"};
+      if(dispatchIcons[entry.type]){
+        dispatch(entry.type,names[entry.type],t);
+        if(sound&&!paused&&!document.hidden&&audio?.state==="running")soundscape.signal(entry.type);
+      }else if(names[entry.type]&&!alertNames[entry.type]&&entry.type!=="hold")message(names[entry.type],t);
       if(entry.type==="power"){playTone(315,.36,.1,"triangle");playTone(474,.62,.06);}
       if(alertNames[entry.type]&&sound&&!paused&&!document.hidden&&audio?.state==="running")soundscape.alert(entry,round.players[watching??player.id],watching===null?look.yaw:round.players[watching].yaw);
       if(entry.type==="hit"&&entry.a===player.id)playTone(78,.21,.18,"triangle");
@@ -785,6 +809,14 @@
         player.carry!==null?"Подойдите к изолятору":m.flight?(m.flight.end.mode==="drop"?"Прыжок вниз":"Прыжок на стену"):
         cooldown>0?"Откат · "+cooldown+" с":m.charge>=charge-1e-8?labelKey("strike")+" · подтвердить":m.charge>0?"Подготовка · "+Math.floor(m.charge/charge*100)+"%":
         labelKey("aim")+(m.perch?" · выбрать точку приземления":" · навестись на стену");
+    }else if(player.blade){
+      const b=player.blade,remaining=Math.max(0,b.ready-round.time),rage=b.count===4;
+      title=rage?"Гнев тьмы":"Проклятый меч";
+      info=b.mode==="pull"?"Притяжение":b.mode==="back"?"Возвращение":b.mode!=="hand"?
+        (remaining>0?"Возврат · "+remaining.toFixed(1)+" с":labelKey("crouch")+" · вернуть"):
+        player.carry!==null?"К изолятору":b.aim?labelKey("strike")+(rage?" · раскол":" · бросок"):
+        b.rest>round.time?"Восстановление":labelKey("aim")+(rage?" · Гнев тьмы":" · меч");
+      info+="  "+b.count*25+"%";
     }else if(!player.id){
       const proto=round.killer==="prototype";
       title=player.carry===null?(proto?"Ракетница":"Импульс"):"Несёте пленника";
@@ -818,6 +850,8 @@
       if(player.upgrade==="thousandHits"&&player.pulseChain>0)info+=" · +"+player.pulseChain+" рывков";
       if(player.upgrade==="thinThread"&&E.onWebThread(round,player))info+=" · Нить +7%";
     }
+    const marked=player.id&&E.boundVictim(round,player),exposed=player.id&&E.inRift(round,player);
+    if(marked||exposed)info=marked?(round.players[0].blade.mode==="pull"?"Притяжение":"Меч · аура видна"):"Раскол · аура видна";
     const upgrade=E.upgradeInfo(round.killer,player.upgrade);
     if(upgrade)title+=" · "+upgrade.name;
     const role=player.id?"survivor":"killer";
@@ -844,7 +878,7 @@
       player.webbed?"web":player.status==="held"?"isolation":player.status==="down"?"down":
       player.perk.sprintUntil>round.time||player.boostUntil>round.time?"sprint":player.hp===1?"hurt":"healthy";
     if(kit.dataset.title!==title||kit.dataset.info!==info||kit.dataset.glyph!==statusIcon){
-      const quiet=player.id&&player.status==="up"&&!player.webbed&&watching===null;
+      const quiet=!marked&&!exposed&&player.id&&player.status==="up"&&!player.webbed&&watching===null;
       const concise=quiet?(statusIcon==="sprint"?title+"   ":"")+player.stages+" / "+E.config.maxIsolations+
         (info.includes("Ловушка")?"   −10%":""):info.replace("Удерживайте ","").replace(" · удерживайте","").replace(" с до готовности"," с");
       const label=title+" · "+info;
@@ -968,7 +1002,7 @@
       if(!point)continue;
       if(alarm){
         const edge=point[1]>canvas.clientHeight/2?-1:1;
-        while(alertSlots.some(([x,y])=>Math.abs(x-point[0])<170&&Math.abs(y-point[1])<23))point[1]+=edge*26;
+        while(alertSlots.some(([x,y])=>Math.abs(x-point[0])<58&&Math.abs(y-point[1])<55))point[1]+=edge*60;
         alertSlots.push([point[0],point[1]]);
       }
       let node=markerPool[count++];
@@ -977,8 +1011,19 @@
       node.className="world-marker"+(target.kind?" "+target.kind:"");
       node.style.transform="translate3d("+point[0]+"px,"+point[1]+"px,0) translate(-50%,-50%) scale(var(--hud-scale,1))";
       node.style.opacity=alarm?String(Math.min(1,(E.config.alertLife-(round.time-target.time))/.55)):"1";
-      const label=(alarm?(point[2]||"◆")+"  ":"")+target.name+" · "+Math.round(range)+" м";
-      if(node.textContent!==label)node.textContent=label;
+      if(alarm){
+        if(node.dataset.alarm!==target.type){
+          const symbol=target.type==="repair"?
+            '<path d="M37 9a11 11 0 0 0-13 13L9 37a5 5 0 1 0 7 7l15-15a11 11 0 0 0 13-13l-8 8-7-7z"/>':
+            '<path d="M22 10h11l-5 23h-6z"/><circle cx="24" cy="40" r="4"/>';
+          node.innerHTML='<svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="21" fill="#291035" stroke="#fef0ff" stroke-width="2"/><g fill="white">'+symbol+'</g></svg>';
+          node.dataset.alarm=target.type;node.setAttribute("aria-label",target.name);
+        }
+      }else{
+        delete node.dataset.alarm;node.removeAttribute("aria-label");
+        const label=target.name+" · "+Math.round(range)+" м";
+        if(node.textContent!==label)node.textContent=label;
+      }
     }
     for(let i=count;i<markerPool.length;i++)markerPool[i].hidden=true;
   }
@@ -1279,6 +1324,7 @@
       if(held("aim")||simulation.killer==="prototype"&&held("breach"))confirmPress++;
       else strikePress++;
     }
+    if(code===keysFor.crouch&&playerId===0)recallPress++;
     if(code===keysFor.use)usePress++;
     if(code===keysFor.skill)skillPress++;
     if(code===keysFor.spectate&&watching!==null)selectWatcher();

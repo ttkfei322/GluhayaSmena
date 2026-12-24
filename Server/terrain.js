@@ -14,11 +14,11 @@
   function buildHouse(){
     const x0=26.5,x1=77.5,z0=22.5,z1=61.5,lift=3.2;
     const stairs=[{x:36,top:36,bottom:44.5,half:1.55},{x:68,top:36,bottom:44.5,half:1.55}];
-    const house={x0,x1,z0,z1,lift,stairs,garden:{x:37,z:17.2,w:20,d:9}};
+    const house={x0,x1,z0,z1,lift,stairs,garden:{x:52,z:14.3,w:59,d:15.5}};
     const walls=[],windows=[],pallets=[],slabs=[{x:52,z:42,w:51.8,d:39.8}],lamps=[{x:42,z:18},{x:64,z:64}],lanes=[];
     const add=(x,z,w,d,h,kind="wall",level=0)=>walls.push({x,z,w,d,h,kind,level,y:level*lift});
-    add(21,42,.7,60,3.8,"boundary",null);add(83,42,.7,60,3.8,"boundary",null);
-    add(52,12,62,.7,3.8,"boundary",null);add(52,72,62,.7,3.8,"boundary",null);
+    add(21,42,.7,72,3.8,"boundary",null);add(83,42,.7,72,3.8,"boundary",null);
+    add(52,6,62,.7,3.8,"boundary",null);add(52,78,62,.7,3.8,"boundary",null);
     function partition(axis,line,lo,hi,level,openings=[]){
       const horizontal=axis==="z",h=level?2.91:3.18;
       function span(a,b){if(b-a>.02)add(horizontal?(a+b)/2:line,horizontal?line:(a+b)/2,horizontal?b-a:.50,horizontal?.50:b-a,h,"wall",level);}
@@ -46,6 +46,12 @@
     }
     partition("x",37.8,14,21,0,[[17.5,2.45,"pallet"]]);
     partition("x",44.2,14,21,0,[[17.5,1.95,"window"]]);
+    for(const [x,z,type] of [[58,13,"window"],[72,16,"pallet"],[35,69,"pallet"],[60,70,"window"]]){
+      partition("z",z,x-4.1,x+4.1,0,[[x,type==="window"?2.1:2.55,type]]);
+      if(type==="pallet")for(const b of walls.slice(-2)){b.kind="hedge";b.h=1.73;b.d=1.12;}
+    }
+    for(const [x,z] of [[26,10],[34,10],[46,9],[65,11],[78,11],[24,22],[49,16],[77,20],[71,66],[47,73],[27,71],[41,65],[76,73],[56,65],[25,62]])
+      add(x,z,1.05,1.05,5.4,"tree");
     add(40.9,55.8,2.4,1.15,.88,"crate");add(63,55.9,1.9,.95,1.13,"crate",1);
     const fixture=(x,z,level=0)=>({x,z,level});
     const relays=[fixture(31,17),fixture(52,26.8),fixture(73,27),fixture(31,39),fixture(54,44,1),fixture(73,44,1),fixture(34,57,1),fixture(60,59)];
@@ -249,13 +255,31 @@
     for(const {x,z,axis} of shuffled(connectors)){
       if(count===12)break;
       const type=count<6?"window":"pallet",span=type==="window"?number(1.7,1.98):number(2.24,2.52);
-      const shortEnds=number(.82,1.12);
+      const shortEnds=number(1.67,2.38);
       const existing=windows.concat(pallets);
       const wallCount=walls.length,list=type==="window"?windows:pallets;
       sideWall(x+number(-.57,.57),z+number(-.57,.57),axis,span+2*shortEnds,
         type==="window"?3.02:1.75,{type,span,mid:0});
       const slot=list.at(-1);
-      const safe=existing.every(other=>Math.hypot(slot.x-other.x,slot.z-other.z)>3.15);
+      const pair=walls.slice(wallCount),horizontal=axis==="z";
+      slot.variant="link";
+      const set=western?[["cactus","crate"],["crate","crate"],["boulder","cactus"]]:[["tank","crate"],["boulder","tank"],["machine","boulder"]];
+      const pairKinds=set[(count+seed)%3];
+      if(type==="pallet"){
+        pair.forEach((b,j)=>{
+          b.kind=pairKinds[j];b.h=b.kind==="cactus"?2.86:b.kind==="tank"?2.26:number(1.5,1.92);
+          b[horizontal?"d":"w"]=number(1.1,1.54);
+        });
+      }else if(count%3!==0){
+        const edge=pair[count%2],sign=count%2?1:-1;
+        const reach=number(1.12,1.83),out=count%3===1?1:-1;
+        block(edge.x+(horizontal?sign*(edge.w-.7)/2:out*(reach+.7)/2),
+          edge.z+(horizontal?out*(reach+.7)/2:sign*(edge.d-.7)/2),
+          horizontal?.7:reach,horizontal?reach:.7,2.67);
+      }
+      const safe=existing.every(other=>Math.hypot(slot.x-other.x,slot.z-other.z)>3.85)&&
+        !walls.slice(wallCount).some(b=>walls.slice(0,wallCount).concat(existing).some(o=>
+          Math.abs(b.x-o.x)<(b.w+o.w)/2+1.12&&Math.abs(b.z-o.z)<(b.d+o.d)/2+1.12));
       if(safe)count++;
       else {walls.length=wallCount;list.pop();}
     }
@@ -303,6 +327,26 @@
     ]);
     const spawn=[{x:3*bayWidth,z:pick([bayDepth,2*bayDepth]),yaw:pick([0,Math.PI])},
       ...corners.map(p=>({...p,x:p.x+number(-.7,.7),z:p.z+number(-.8,.8)}))];
+    // Place props only on free ground and leave approach space on both sides of vaults.
+    const sceneryLimits=[...relays,...posts,...gates,...lamps,...spawn];
+    const exterior=(kind,w,d,h,n)=>{
+      for(let i=0;i<800&&n;i++){
+        const x=number(2.6,width-2.6),z=number(2.6,depth-2.6);
+        if(sceneryLimits.some(p=>Math.hypot(x-p.x,z-p.z)<3+Math.max(w,d)/2)||
+           slabs.concat(lanes).some(b=>Math.abs(x-b.x)<(w+b.w)/2+.3&&Math.abs(z-b.z)<(d+b.d)/2+.3)||
+           fixtures.some(b=>Math.abs(x-b.x)<(w+b.w)/2+1.74&&Math.abs(z-b.z)<(d+b.d)/2+1.74))continue;
+        block(x,z,w,d,h,kind);fixtures.push(walls.at(-1));n--;
+      }
+    };
+    if(western){
+      exterior("wagon",3.9,1.87,1.76,1);
+      exterior("cactus",.98,.97,2.58,22);
+      exterior("boulder",1.58,1.47,1.05,11);
+    }else{
+      exterior("tank",2.08,2.08,3.55,7);
+      exterior("tree",1.05,1.05,5.85,27);
+      exterior("boulder",1.81,1.49,1.25,17);
+    }
     let tumbleweed=null;
     if(western){
       // Pick an open run of a street and keep the rolling prop clear of gameplay objects.

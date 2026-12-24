@@ -7,11 +7,11 @@ for(const map of ["station","west","house"]){
   const r=make(),[h,v]=r.players;
   A.equal(r.killer,killer);
   A.equal(E.heartbeatStrength(r,h),0);
-  Object.assign(v,{x:20,z:25});Object.assign(h,{x:35,z:25});
+  Object.assign(v,{x:20,z:25});const radius=killer==='prince'?40:32;Object.assign(h,{x:20+radius,z:25});
   A.equal(E.heartbeatStrength(r,v),0);
-  h.x=27.5;A.equal(E.heartbeatStrength(r,v),.5);
+  h.x=20+radius/2;A.equal(E.heartbeatStrength(r,v),.5);
   h.x=22;A(E.heartbeatStrength(r,v)>.8);
-  h.x=60;r.chaseTarget=1;A.equal(E.heartbeatStrength(r,v),1);
+  h.x=68;r.chaseTarget=1;A.equal(E.heartbeatStrength(r,v),1);
   v.status="out";A.equal(E.heartbeatStrength(r,v),0);
   for(const status of ["up","down","carried","held","escaped","out"]){
    const m=make(),[hunter,s]=m.players;

@@ -507,6 +507,16 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
 @media(max-height:650px){#modal[data-pane=settings] .setting-row{padding:7px 12px;margin:4px 0 8px}.ww-tabs button{min-height:36px}.ww-tabs{margin-bottom:6px}}
 @media(prefers-reduced-motion:reduce){.pulse-example>svg{animation:none}}
 
+#hud #markers .world-marker.alarm{width:50px;height:50px;border:0;padding:0;background:none;filter:drop-shadow(2px 3px 1px #0b0315);box-shadow:none;animation:none}
+#markers .alarm svg{height:100%;width:100%;background:linear-gradient(130deg,#a348ff 21%,#ff168c 75%);clip-path:polygon(10% 18%,26% 14%,35% 4%,58% 7%,83% 0,85% 13%,98% 24%,92% 38%,100% 56%,91% 61%,94% 76%,79% 81%,71% 98%,54% 92%,37% 100%,28% 89%,9% 92%,11% 74%,0 66%,6% 51%,1% 34%);animation:popMark .27s ease-out both}
+@keyframes popMark{0%{scale:.45;rotate:-20deg}66%{scale:1.16}100%{scale:1}}
+#hud #dispatch{position:absolute;top:8%;left:50%;display:grid;justify-items:center;gap:6px;transform:translateX(-50%) scale(var(--hud-scale));transform-origin:top;pointer-events:none;z-index:5}
+#dispatch>div{display:flex;align-items:center;gap:14px;max-width:70vw;padding:4px 26px 4px 8px;transform:skew(-11deg) rotate(-1deg);background:repeating-linear-gradient(130deg,transparent 0 4px,#ffffff08 4px 6px),linear-gradient(98deg,#ae27d7 0 43px,#180924 44px,#341033);border:2px solid #fff;box-shadow:-5px 3px #f00888,4px -2px #b353fe,6px 6px #14071e;color:white;font:900 italic clamp(13px,1.3vw,20px) var(--display);text-transform:uppercase;animation:snapIn 4s both}
+#dispatch svg{width:28px;height:28px;stroke:currentColor;stroke-width:2;fill:none;stroke-linejoin:round;flex:none}
+#dispatch span{max-width:52vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#hud:has(#dispatch:not(:empty)) #notice{display:none}
+@keyframes snapIn{0%{translate:45px;opacity:0}6%,88%{translate:0;opacity:1}100%{translate:-20px;opacity:0}}
+
 </style>
 </head>
 <body>
@@ -548,7 +558,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
         <button class="role" id="hunter" aria-pressed="false">Контроллер</button>
       </div>
       <label class="solo-choice" id="soloKillerField" for="soloKiller" hidden>Контроллер
-        <select id="soloKiller"><option value="thing">Нечто</option><option value="prototype">Прототип</option><option value="mother">Мать</option></select>
+        <select id="soloKiller"><option value="thing">Нечто</option><option value="prototype">Прототип</option><option value="mother">Мать</option><option value="prince">Падший Принц</option></select>
       </label>
       <div class="buttons mode-list"><button class="primary" id="soloStart">Начать матч</button><button class="flat" id="soloBuild">Билд</button></div>
     </section>
@@ -558,7 +568,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       </div>
       <div class="room-fields lobby-options" id="lobbyOptions">
         <label>Карта<select id="roomMap"><option value="random">Случайная</option><option value="station">Насосная станция</option><option value="west">Сухой Ручей</option><option value="house">Дом на отшибе</option></select></label>
-        <label id="roomKillerField">Контроллер<select id="roomKiller"><option value="thing">Нечто</option><option value="prototype">Прототип</option><option value="mother">Мать</option></select></label>
+        <label id="roomKillerField">Контроллер<select id="roomKiller"><option value="thing">Нечто</option><option value="prototype">Прототип</option><option value="mother">Мать</option><option value="prince">Падший Принц</option></select></label>
       </div>
       <div class="buttons room-actions">
         <button class="primary" id="createRoom">Создать за убийцу</button>
@@ -603,7 +613,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
   <div class="screen" id="markers" aria-hidden="true"></div>
   <div class="crosshair" id="crosshair" aria-hidden="true"></div>
   <div id="breachHint" hidden></div>
-  <div class="notice" id="notice" hidden></div>
+  <div id="dispatch" role="status"></div><div class="notice" id="notice" hidden></div>
   <div class="team" id="team">
     <div class="isolation-total" title="Всего посадок в изолятор">
       <span id="isolationIcon"></span><span>Изоляции</span><strong id="isolationCount">0</strong>
@@ -647,11 +657,11 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
   function buildHouse(){
     const x0=26.5,x1=77.5,z0=22.5,z1=61.5,lift=3.2;
     const stairs=[{x:36,top:36,bottom:44.5,half:1.55},{x:68,top:36,bottom:44.5,half:1.55}];
-    const house={x0,x1,z0,z1,lift,stairs,garden:{x:37,z:17.2,w:20,d:9}};
+    const house={x0,x1,z0,z1,lift,stairs,garden:{x:52,z:14.3,w:59,d:15.5}};
     const walls=[],windows=[],pallets=[],slabs=[{x:52,z:42,w:51.8,d:39.8}],lamps=[{x:42,z:18},{x:64,z:64}],lanes=[];
     const add=(x,z,w,d,h,kind="wall",level=0)=>walls.push({x,z,w,d,h,kind,level,y:level*lift});
-    add(21,42,.7,60,3.8,"boundary",null);add(83,42,.7,60,3.8,"boundary",null);
-    add(52,12,62,.7,3.8,"boundary",null);add(52,72,62,.7,3.8,"boundary",null);
+    add(21,42,.7,72,3.8,"boundary",null);add(83,42,.7,72,3.8,"boundary",null);
+    add(52,6,62,.7,3.8,"boundary",null);add(52,78,62,.7,3.8,"boundary",null);
     function partition(axis,line,lo,hi,level,openings=[]){
       const horizontal=axis==="z",h=level?2.91:3.18;
       function span(a,b){if(b-a>.02)add(horizontal?(a+b)/2:line,horizontal?line:(a+b)/2,horizontal?b-a:.50,horizontal?.50:b-a,h,"wall",level);}
@@ -679,6 +689,12 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     }
     partition("x",37.8,14,21,0,[[17.5,2.45,"pallet"]]);
     partition("x",44.2,14,21,0,[[17.5,1.95,"window"]]);
+    for(const [x,z,type] of [[58,13,"window"],[72,16,"pallet"],[35,69,"pallet"],[60,70,"window"]]){
+      partition("z",z,x-4.1,x+4.1,0,[[x,type==="window"?2.1:2.55,type]]);
+      if(type==="pallet")for(const b of walls.slice(-2)){b.kind="hedge";b.h=1.73;b.d=1.12;}
+    }
+    for(const [x,z] of [[26,10],[34,10],[46,9],[65,11],[78,11],[24,22],[49,16],[77,20],[71,66],[47,73],[27,71],[41,65],[76,73],[56,65],[25,62]])
+      add(x,z,1.05,1.05,5.4,"tree");
     add(40.9,55.8,2.4,1.15,.88,"crate");add(63,55.9,1.9,.95,1.13,"crate",1);
     const fixture=(x,z,level=0)=>({x,z,level});
     const relays=[fixture(31,17),fixture(52,26.8),fixture(73,27),fixture(31,39),fixture(54,44,1),fixture(73,44,1),fixture(34,57,1),fixture(60,59)];
@@ -882,13 +898,31 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     for(const {x,z,axis} of shuffled(connectors)){
       if(count===12)break;
       const type=count<6?"window":"pallet",span=type==="window"?number(1.7,1.98):number(2.24,2.52);
-      const shortEnds=number(.82,1.12);
+      const shortEnds=number(1.67,2.38);
       const existing=windows.concat(pallets);
       const wallCount=walls.length,list=type==="window"?windows:pallets;
       sideWall(x+number(-.57,.57),z+number(-.57,.57),axis,span+2*shortEnds,
         type==="window"?3.02:1.75,{type,span,mid:0});
       const slot=list.at(-1);
-      const safe=existing.every(other=>Math.hypot(slot.x-other.x,slot.z-other.z)>3.15);
+      const pair=walls.slice(wallCount),horizontal=axis==="z";
+      slot.variant="link";
+      const set=western?[["cactus","crate"],["crate","crate"],["boulder","cactus"]]:[["tank","crate"],["boulder","tank"],["machine","boulder"]];
+      const pairKinds=set[(count+seed)%3];
+      if(type==="pallet"){
+        pair.forEach((b,j)=>{
+          b.kind=pairKinds[j];b.h=b.kind==="cactus"?2.86:b.kind==="tank"?2.26:number(1.5,1.92);
+          b[horizontal?"d":"w"]=number(1.1,1.54);
+        });
+      }else if(count%3!==0){
+        const edge=pair[count%2],sign=count%2?1:-1;
+        const reach=number(1.12,1.83),out=count%3===1?1:-1;
+        block(edge.x+(horizontal?sign*(edge.w-.7)/2:out*(reach+.7)/2),
+          edge.z+(horizontal?out*(reach+.7)/2:sign*(edge.d-.7)/2),
+          horizontal?.7:reach,horizontal?reach:.7,2.67);
+      }
+      const safe=existing.every(other=>Math.hypot(slot.x-other.x,slot.z-other.z)>3.85)&&
+        !walls.slice(wallCount).some(b=>walls.slice(0,wallCount).concat(existing).some(o=>
+          Math.abs(b.x-o.x)<(b.w+o.w)/2+1.12&&Math.abs(b.z-o.z)<(b.d+o.d)/2+1.12));
       if(safe)count++;
       else {walls.length=wallCount;list.pop();}
     }
@@ -936,6 +970,26 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     ]);
     const spawn=[{x:3*bayWidth,z:pick([bayDepth,2*bayDepth]),yaw:pick([0,Math.PI])},
       ...corners.map(p=>({...p,x:p.x+number(-.7,.7),z:p.z+number(-.8,.8)}))];
+    // Place props only on free ground and leave approach space on both sides of vaults.
+    const sceneryLimits=[...relays,...posts,...gates,...lamps,...spawn];
+    const exterior=(kind,w,d,h,n)=>{
+      for(let i=0;i<800&&n;i++){
+        const x=number(2.6,width-2.6),z=number(2.6,depth-2.6);
+        if(sceneryLimits.some(p=>Math.hypot(x-p.x,z-p.z)<3+Math.max(w,d)/2)||
+           slabs.concat(lanes).some(b=>Math.abs(x-b.x)<(w+b.w)/2+.3&&Math.abs(z-b.z)<(d+b.d)/2+.3)||
+           fixtures.some(b=>Math.abs(x-b.x)<(w+b.w)/2+1.74&&Math.abs(z-b.z)<(d+b.d)/2+1.74))continue;
+        block(x,z,w,d,h,kind);fixtures.push(walls.at(-1));n--;
+      }
+    };
+    if(western){
+      exterior("wagon",3.9,1.87,1.76,1);
+      exterior("cactus",.98,.97,2.58,22);
+      exterior("boulder",1.58,1.47,1.05,11);
+    }else{
+      exterior("tank",2.08,2.08,3.55,7);
+      exterior("tree",1.05,1.05,5.85,27);
+      exterior("boulder",1.81,1.49,1.25,17);
+    }
     let tumbleweed=null;
     if(western){
       // Pick an open run of a street and keep the rolling prop clear of gameplay objects.
@@ -1060,7 +1114,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     const hero=Number.isInteger(raw?.hero)&&raw.hero>=0&&raw.hero<4?raw.hero:null;
     return {nickname,hero,item:itemKey(raw?.item),upgrades:selectedUpgrades(raw?.upgrades),builds:{survivor:build('survivor',raw?.builds?.survivor),killer:build('killer',raw?.builds?.killer)}};
   }
-  const hunters={thing:"Нечто",prototype:"Прототип",mother:"Мать"};
+  const hunters={thing:"Нечто",prototype:"Прототип",mother:"Мать",prince:"Падший Принц"};
   const hunterName=kind=>hunters[kind]??hunters.thing;
   const hunterSpeed=kind=>kind==="mother"?config.mother.speed:config.survivorSpeed*(kind==="prototype"?1.10:1.15);
   function lobbySettings(value={}){
@@ -1082,13 +1136,14 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     killer=lobbySettings({killer}).killer;
     const {spawn,relays,pallets,gates,windows}=terrain;
     const heroes=heroesFor(profiles),hunterUpgrade=profile(profiles[0]).upgrades[killer];
-    const round={time:0,isolations:0,killerRevealed:false,seed:terrain.seed,map:terrain.map,terrain,killer,rockets:[],rocketSequence:0,webAreas:[],webThreads:[],breaches:[],floorHoles:[],players:names.map((name,id)=>{
+    const round={time:0,isolations:0,killerRevealed:false,seed:terrain.seed,map:terrain.map,terrain,killer,rifts:[],rockets:[],rocketSequence:0,webAreas:[],webThreads:[],breaches:[],floorHoles:[],players:names.map((name,id)=>{
       const selected=profile(profiles[id]);
       const hero=heroes[id];
       return {name:selected.nickname||(id?names[hero+1]:hunterName(killer)),hero,id,killer:id?null:killer,color:colors[id?hero+1:0],bot:!humans.includes(id),
       upgrade:id?null:hunterUpgrade,skills:selected.builds[id?'survivor':'killer'],perk:{fearUntil:0,sprintUntil:0,sprintCooldown:0,used:false,aiming:false,tokens:0,immuneUntil:0,bloodUntil:0,bloodReady:0,combatAidReady:0,streakUntil:0,blastUntil:0},
       item:id?{kind:selected.item,charge:1,mode:"",focus:0}:null,blindUntil:0,pickup:null,crouch:0,gesture:null,gestureSeq:0,
       skillPress:0,skillRelease:0,perkTravel:null,webbed:id>0&&hunterUpgrade==="slowPoison",webBrushing:false,webClear:0,poisonRemaining:id>0&&hunterUpgrade==="slowPoison"?60:null,threadStart:null,
+      blade:!id&&killer==="prince"?{mode:"hand",count:0,lift:0,ready:0,rest:0,aim:0,target:null,cast:-5,called:-5,caught:-5}:null,
       mother:!id&&killer==="mother"?{charge:0,height:null,perch:null,flight:null,telegraph:null,readyAt:0}:null,
       ...spawn[id],cameraYaw:spawn[id].yaw,cameraPitch:id?-.19:-.02,level:spawn[id].level??0,elevation:(spawn[id].level??0)*(deckOf(terrain)?.lift??0),stair:null,fall:0,status:"up",hp:2,stages:0,stun:0,cooldown:0,dash:0,reveal:0,
       invulnerable:0,detention:0,bleed:0,aid:0,carry:null,post:null,action:"",amount:0,
@@ -1132,7 +1187,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     }
     return end;
   }
-  const skillLift=p=>p.perkTravel?.kind==='sky'?Math.sin(Math.PI*p.perkTravel.elapsed/p.perkTravel.duration)*2.1:0;
+  const skillLift=p=>p.perkTravel?.kind==='sky'?Math.sin(Math.PI*p.perkTravel.elapsed/p.perkTravel.duration)*2.1:p.blade?.lift??0;
   function startSkill(round,p,kind,yaw){
     const end=skillLanding(round,p,yaw,kind==='sky'?12:4);
     if(dist(p,end)<.4)return;
@@ -1332,6 +1387,10 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       if(p.recovery?.type==="barrelShake"||p.recovery?.type==="clawWipe")speed*=config.abilityHitSpeedFactor;
       else speed=config.survivorSpeed*config.wipeSpeedFactor;
     }
+    else if(p.blade&&(p.blade.aim||p.blade.rest>time)){
+      const s=p.blade;
+      speed*=s.aim?(s.count===4?.5:.85):s.wrath?1-.25*Math.min(2,s.rest-time):.85;
+    }
     else if(!p.id&&p.pulseCharge>0)speed=hunterSpeed(p.killer)*config.pulseWindupSpeed;
     else if(!p.id&&p.abilitySlowUntil>time)speed=hunterSpeed(p.killer)*config.abilitySlowFactor;
     else if(!p.id&&p.cooldown>0&&!p.mother?.charge)speed*=.77;
@@ -1354,8 +1413,9 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     return move(p,dx*speed*dt,dz*speed*dt,solid,round.terrain,round);
   }
   function predictPosition(round,p,input,dt){
+    if(boundVictim(round,p)&&round.players[0].blade.mode==='pull')return p;
     if(dt<=0||p.pickup||beingLifted(round,p)||round.execution||p.executionCharge>0||droppingPallet(round,p)||p.item?.mode&&p.item.mode!=="flashlight"&&input.itemHeld||p.perkTravel||p.mother?.flight||p.mother?.perch||input.use||p.stun>0||p.vault||p.fall>0||p.attackMode||!["up","down"].includes(p.status))return p;
-    const projected={x:p.x,z:p.z,id:p.id,killer:p.killer,carry:p.carry,status:p.status,level:p.level,elevation:p.elevation,
+    const projected={blade:p.blade,x:p.x,z:p.z,id:p.id,killer:p.killer,carry:p.carry,status:p.status,level:p.level,elevation:p.elevation,
       stair:p.stair,fall:p.fall,upgrade:p.upgrade,skills:p.skills,perk:p.perk,webbed:p.webbed,mother:p.mother,boostUntil:p.boostUntil,wipeUntil:p.wipeUntil,recovery:p.recovery,abilitySlowUntil:p.abilitySlowUntil,pulseCharge:p.pulseCharge,cooldown:p.cooldown};
     moveActor(round,projected,input,dt,obstacles(round,floorLevel(p)),round.time+dt);
     updateElevation(round,projected,0);return projected;
@@ -1395,7 +1455,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       !p.mother?.charge&&!p.pulseCharge&&p.wipeUntil<=round.time&&sameLevel(p,round.hatch)&&sameHeight(round,p,round.hatch)&&
       dist(p,round.hatch)<1.53&&line(p,round.hatch,solid))
       return p.id?{type:"hatchExit",i:0,label:"Сбежать через люк",hold:0}:{type:"shutHatch",i:0,label:"Закрыть люк",hold:.85};
-    if(!mobile(p)||droppingPallet(round,p)||p.stun>0||p.vault||p.perkTravel||p.mother?.perch||p.mother?.flight||p.mother?.charge>0||p.wipeUntil>round.time||p.pulseCharge>0||p.fall>0)return null;
+    if(!mobile(p)||droppingPallet(round,p)||p.stun>0||p.vault||p.perkTravel||p.mother?.perch||p.mother?.flight||p.mother?.charge>0||p.blade?.aim||p.blade?.lift||p.wipeUntil>round.time||p.pulseCharge>0||p.fall>0)return null;
     const at=(items,range,filter=()=>true)=>nearest(p,items,range,(e,i)=>filter(e,i)&&sameLevel(p,e)&&line(p,e,solid,e));
     const action=(item,type,label,hold=0)=>item&&({i:item.i,type,label,hold});
     if(p.id===0){
@@ -1550,6 +1610,9 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     if(has(victim,"combatAid"))victim.perk.combatAidReady=round.time+45;
     round.killerRevealed=true;
     const owner=round.players[0];
+    if(owner.blade&&mode==="sword"&&owner.blade.count<4){
+      if(++owner.blade.count===4)event(round,"steel");
+    }
     if(mode==="motherDrop"&&owner.killer==="mother")recoverAbilityHit(round,owner,"clawWipe");
     if((mode==="rocket"||mode==="breachRocket")&&owner.killer==="prototype")recoverAbilityHit(round,owner,"barrelShake");
     victim.webClear=0;victim.webBrushing=false;
@@ -2157,7 +2220,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     const stairs=(deck?.stairs??[]).map(s=>({x:s.x,z:(s.top+s.bottom)/2,w:s.half*2+.6,d:s.bottom-s.top+1.6}));
     const avoid=solid.concat(t.pallets,t.windows,stairs);
     const fixtures=[...t.posts,...t.relays,...t.gates,...t.lamps];
-    const [x0,x1,z0,z1]=t.house?[23,81,14,70]:[3,width-3,3,depth-3];
+    const [x0,x1,z0,z1]=t.house?[23,81,8,76]:[3,width-3,3,depth-3];
     let state=Math.imul(round.hatchSeed^0x7ad31e49,0x9E3779B9)>>>0;
     state^=state>>>16;
     function next(){state=(Math.imul(state,1664525)+1013904223)>>>0;return state/4294967296;}
@@ -2194,7 +2257,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       relay.regressing=false;relay.progress=clamp(relay.progress+dt*repairRate(round,p,usingItem)/config.repairTime,0,1);
       p.amount=relay.progress;p.noise=.4;
       if(relay.progress>=1&&!relay.online){
-        relay.online=true;event(round,"repair",{i,a:p.id,x:relays[i].x,z:relays[i].z});
+        relay.online=true;event(round,"repair",{i,level:relays[i].level??0,a:p.id,x:relays[i].x,z:relays[i].z});
         if(round.relays.filter(r=>r.online).length>=config.repairGoal)power(round);
       }
       return;
@@ -2242,7 +2305,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
           duration:p.id?(type==="window"?(fast?config.windowFast:config.windowSlow):(fast?config.palletFast:config.palletSlow))/
             ((fearActive(round,p)?1.10:1)*(has(p,"betterAlone")?1.25:1)):1.05/interactionRate(round,p,true),
           window:type==="window"?i:null,epoch:p.id===round.chaseTarget?round.chaseEpoch:null};
-        if(fast){p.noise=1.1;event(round,type==="window"?"fastWindow":"fastPallet",{i,a:p.id,x:slot.x,z:slot.z});}
+        if(fast){p.noise=1.1;event(round,type==="window"?"fastWindow":"fastPallet",{i,level:slot.level??0,a:p.id,x:slot.x,z:slot.z});}
       }
     }
     if(type==="break"){
@@ -2262,7 +2325,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       if(p.killer==="prototype"){p.breachAmmo++;event(round,"breachAmmo",{a:p.id});}
       if(has(p,"tokens"))p.perk.tokens++;
       if(has(p,"blastModule"))p.perk.blastUntil=round.time+45;
-      event(round,"isolate",{i,a:captive.id,x:posts[i].x,z:posts[i].z});
+      event(round,"isolate",{i,level:posts[i].level??0,a:captive.id,x:posts[i].x,z:posts[i].z});
       if(captive.stages>=config.maxIsolations)out(round,captive);
       else{
         captive.status="held";captive.post=i;captive.detention=config.detentionTime;
@@ -2288,7 +2351,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       if(age+1e-8<config.palletImpactTime||round.pallets[i]!=="dropping")return;
       const p=round.players[drop.actor],hunter=round.players[0],barrier=round.terrain.pallets[i];
       const solid=obstacles(round,floorLevel(barrier));
-      round.pallets[i]="fallen";event(round,"pallet",{i,a:p.id,x:barrier.x,z:barrier.z});p.noise=2;
+      round.pallets[i]="fallen";event(round,"pallet",{i,level:barrier.level??0,a:p.id,x:barrier.x,z:barrier.z});p.noise=2;
       if(sameLevel(hunter,barrier)&&Math.abs(floorY(round.terrain,hunter)-floorY(round.terrain,barrier))<1.10&&
         !hunter.mother?.flight&&!hunter.mother?.perch&&close(hunter,barrier,2.15)&&line(barrier,hunter,solid)){
         hunter.stun=1.65;finishAttack(round,hunter,hunter.attackVictims.length>0);
@@ -2665,6 +2728,15 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       if(p.killer!=="mother"&&(p.pulseCharge>0||dist(p,original)>4.5)&&dist(p,original)<12.5&&
         line(p,original,solid,null,.34)&&round.time>10)input.aim=true;
     }
+    if(p.blade){
+      input.aim=p.blade.mode==="hand"&&!!original.id&&mobile(original)&&round.time>6&&
+        (p.blade.count===4||dist(p,original)<10.3&&(dist(p,original)>3.25||p.blade.aim)&&sameHeight(round,p,original)&&line(p,original,solid));
+      if(input.aim){
+        input.yaw=Math.atan2(original.x-p.x,original.z-p.z);
+        input.pitch=Math.atan2(.0165*dist(p,original)**2-.58,dist(p,original));
+        input.hit=false;
+      }
+    }
     if(!p.id&&p.mother&&p.mother.readyAt<=round.time&&!input.hit&&p.carry===null&&!p.attackMode&&round.time>9&&sameHeight(round,p,original)&&dist(p,original)<15){
       const aim=p.botClimb;
       if(aim?.until>round.time&&motherTarget(round,p,aim.yaw,aim.pitch)){
@@ -2705,7 +2777,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     round.trails.push([centi(x),centi(z),centi(yaw),round.time,kind,deckOf(round.terrain)?centi(floorY(round.terrain,actor)):null]);
   }
   function executionTarget(round,p,solid=obstacles(round,floorLevel(p))){
-    if(p.id!==0||round.execution||round.result||!skillIdle(round,p)||p.mother?.charge||p.pulseCharge||p.blindUntil>round.time)return null;
+    if(p.blade&&(p.blade.mode!=='hand'||p.blade.lift>0)||p.id!==0||round.execution||round.result||!skillIdle(round,p)||p.mother?.charge||p.pulseCharge||p.blindUntil>round.time)return null;
     const remaining=round.players.slice(1).filter(ally=>live(ally)&&ally.status!=="held");
     if(remaining.length!==1)return null;
     const [target]=remaining;
@@ -2728,12 +2800,112 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     event(round,"execution",{a:target.id});
     return true;
   }
+  // Cursed sword. The host resolves every hit and pull, including on stairs.
+  function terrorRadius(kind){return kind==="prince"?40:32;}
+  const boundVictim=(r,p)=>r.players[0].blade?.target===p.id;
+  function inRift(r,p){
+    return (r.rifts??[]).some(a=>{
+      const x=p.x-a.x,z=p.z-a.z,u=x*a.dx+z*a.dz;
+      return u>=0&&u<=a.length&&Math.abs(x*a.dz-z*a.dx)<=2;
+    });
+  }
+  function princeLift(r,h){
+    const deck=deckOf(r.terrain);
+    return deck&&houseDeck(r,h.x,h.z)&&floorY(r.terrain,h)<deck.lift-.1?
+      Math.max(0,deck.lift-floorY(r.terrain,h)-2.87):4;
+  }
+  function princeInput(r,h,input,confirm,released,dt){
+    const s=h.blade,t=r.time;
+    const free=!h.stun&&!h.attackMode&&!h.vault&&!h.pickup&&!h.perkTravel&&h.carry===null&&!h.fall&&t>=h.wipeUntil&&h.cooldown<=0;
+    const call=input.recallPress>(s.recallPress??0)||input.crouch&&!s.ctrl||h.bot;
+    s.recallPress=Math.max(s.recallPress??0,input.recallPress??0);
+    s.ctrl=!!input.crouch;
+    if(free&&call&&t+1e-7>=s.ready&&["land","stuck"].includes(s.mode)){
+      s.mode=s.target?"pull":"back";s.called=t;
+      event(r,"recall");
+    }
+    const rage=s.count===4;
+    if(free&&s.mode==="hand"&&input.aim&&!released&&!input.use&&s.rest<=t){
+      s.aim=Math.min(1,s.aim+dt/(rage?.48:.29));h.chargeMode=rage?"wrath":"blade";
+      s.queued||=confirm||h.bot;
+      if(rage)s.lift=princeLift(r,h)*s.aim;
+      if(s.queued&&s.aim>.9999){
+        const dx=Math.sin(h.yaw),dz=Math.cos(h.yaw);
+        s.cast=t;s.wrath=rage;s.rest=t+(rage?2:1);
+        if(rage){
+          const room=r.terrain.house;
+          const limit=(v,d,lo,hi)=>Math.abs(d)<1e-7?Infinity:((d>0?hi:lo)-v)/d;
+          const end=Math.min(limit(h.x,dx,room?21:0,room?83:width),limit(h.z,dz,room?6:0,room?78:depth));
+          r.rifts.push({x:h.x,z:h.z,dx,dz,at:t,length:0,end,hits:0});
+          s.count=0;event(r,"wrath");
+        }else{
+          const v=shotVec(h.yaw,h.cameraPitch);
+          Object.assign(s,{mode:"fly",ready:t+4,x:h.x,z:h.z,y:floorY(r.terrain,h)+1.65,
+            vx:18*v.dx,vy:18*v.dy,vz:18*v.dz});
+          event(r,"throwBlade");
+        }
+      }else return;
+    }
+    s.aim=0;s.queued=false;h.chargeMode="";
+  }
+  function advancePrince(r,dt){
+    const h=r.players[0],s=h.blade,t=r.time;
+    if(!s)return;
+    if(!s.aim&&!(s.wrath&&t-s.cast<.23))s.lift=Math.max(0,s.lift-dt*9);
+    if(s.lift>0)s.lift=Math.min(s.lift,princeLift(r,h));
+    if(s.mode==="fly"){
+      // y(d)=1.65*(1-(d/10)^2) at zero pitch. Integrate with constant acceleration.
+      const g=2*1.65*18*18/100;
+      const b={x:s.x+s.vx*dt,z:s.z+s.vz*dt,y:s.y+s.vy*dt-g*dt*dt/2};
+      s.vy-=g*dt;
+      if(b.y<0){const u=s.y/(s.y-b.y);b.x=s.x+(b.x-s.x)*u;b.z=s.z+(b.z-s.z)*u;b.y=0;}
+      const hit=shotContact(r,s,b,true),point=hit??b;
+      s.x=point.x;s.z=point.z;s.y=point.y;
+      if(hit?.kind==="victim"){
+        const v=hit.victim;s.mode="stuck";s.target=v.id;
+        injure(r,v,"sword");
+      }else if(hit||b.y<=0||s.x<0||s.z<0||s.x>width||s.z>depth)s.mode="land";
+    }
+    const v=r.players[s.target];
+    if(v){
+      if(!["up","down"].includes(v.status)||beingLifted(r,v)){
+        s.target=null;s.mode=s.mode==="pull"?"back":"land";
+      }else{
+        if(s.mode==="pull"){
+          const d=dist(v,h),step=Math.min(4*Math.max(0,Math.min(dt,2-(t-s.called))),Math.max(0,d-.78))/Math.max(.01,d);
+          if(!v.vault&&!v.perkTravel&&!v.fall&&!immune(r,v)){
+            move(v,(h.x-v.x)*step,(h.z-v.z)*step,obstacles(r,floorLevel(v)),r.terrain,r);
+            updateElevation(r,v,0);
+          }
+          if(t-s.called>=2-1e-7){s.mode="back";s.target=null;}
+        }
+        s.x=v.x;s.z=v.z;s.y=floorY(r.terrain,v)+(v.status==="down"?.26:1.04-.4*v.crouch);
+      }
+    }
+    if(s.mode==="back"){
+      const dx=h.x+.33*Math.cos(h.yaw)-s.x,dz=h.z-.33*Math.sin(h.yaw)-s.z,dy=floorY(r.terrain,h)+1.49-s.y;
+      const k=Math.min(1,25*dt/Math.max(.001,Math.hypot(dx,dy,dz)));
+      s.x+=k*dx;s.z+=k*dz;s.y+=k*dy;
+      if(k===1){s.mode="hand";s.caught=t;s.target=null;}
+    }
+    for(const a of r.rifts){
+      if(a.length>=a.end)continue;
+      const last=a.length;a.length=Math.min(a.end,last+35*dt);
+      for(const v of r.players.slice(1)){
+        if(!mobile(v)||immune(r,v)||a.hits&(1<<v.id))continue;
+        const x=v.x-a.x,z=v.z-a.z,u=x*a.dx+z*a.dz;
+        if(u>=last-.001&&u<=a.length&&Math.abs(x*a.dz-z*a.dx)<=2){
+          a.hits|=1<<v.id;injure(r,v,"rift",true);
+        }
+      }
+    }
+  }
   function heartbeatStrength(round,p){
     if(!p?.id||p.status!=="up"||round.execution||round.result)return 0;
     if(round.chaseTarget===p.id||innerFearActive(round,p))return 1;
     const h=round.players[0];
     const distance=Math.hypot(p.x-h.x,p.z-h.z,floorY(round.terrain,p)-floorY(round.terrain,h));
-    return clamp(1-distance/15,0,1);
+    return clamp(1-distance/terrorRadius(round.killer),0,1);
   }
   function isolationVictory(round){
     let held=0,escaped=0;
@@ -2780,6 +2952,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       p.running=false;
       if(p.item)p.item.mode="";
       if(p.fall>0){
+        if(p.blade){p.blade.aim=0;p.blade.queued=false;}
         p.executionCharge=0;p.executionTarget=null;
         updateWeb(round,p,null,dt,true);
         if(p.mother){p.mother.telegraph=null;p.mother.charge=0;}
@@ -2819,8 +2992,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       p.confirmPress=Math.max(p.confirmPress,input.confirmPress??0);
       const released=input.aimRelease>p.aimRelease;
       p.aimRelease=Math.max(p.aimRelease,input.aimRelease??0);
-      const aim=p.killer==="prototype"&&input.breachAim?"breach":input.aim?(p.killer==="prototype"?"rocket":"dash"):"";
-      if(!p.mother&&(!aim||aim!==p.chargeMode||released||p.stun>0||p.vault||p.carry!==null)){p.pulseCharge=0;p.chargeMode="";}
+      const aim=p.blade?(input.aim&&p.blade.mode==="hand"?"blade":""):p.killer==="prototype"&&input.breachAim?"breach":input.aim?(p.killer==="prototype"?"rocket":"dash"):"";
+      if(!p.blade&&!p.mother&&(!aim||aim!==p.chargeMode||released||p.stun>0||p.vault||p.carry!==null)){p.pulseCharge=0;p.chargeMode="";}
       if(p.gaitBlend<=.001)p.gaitMode="idle";
       if(p.status==="carried"){updateWeb(round,p,input,dt,true);struggle(round,p,hunter,dt,solid,p.bot||input.use);continue;}
       if(!live(p)||p.status==="held"){updateWeb(round,p,input,dt,true);continue;}
@@ -2832,9 +3005,13 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
         const press=input.skillPress>p.skillPress;
         p.skillRelease=Math.max(p.skillRelease,input.skillRelease??0);
         p.skillPress=Math.max(p.skillPress,input.skillPress??0);
-        const ready=skillIdle(round,p)&&skyReady(round,p)&&!aim;
+        const ready=skillIdle(round,p)&&skyReady(round,p)&&!aim&&!p.blade?.lift;
         if(ready&&release&&(p.perk.aiming||press))startSkill(round,p,'sky',input.yaw);
         p.perk.aiming=ready&&input.skillHeld&&!p.perkTravel;
+      }
+      if(p.blade)princeInput(round,p,input,confirm,released,dt);
+      if(boundVictim(round,p)&&hunter.blade.mode==="pull"&&!p.vault&&!p.perkTravel){
+        p.action="";p.amount=0;p.running=false;p.gesture=null;continue;
       }
       if(droppingPallet(round,p)&&mobile(p)){updateWeb(round,p,input,dt,true);p.action="";p.amount=0;continue;}
       if(p.perkTravel){updateWeb(round,p,input,dt,true);advanceSkill(round,p,dt,solid);continue;}
@@ -2867,7 +3044,9 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
           const followup=p.followupUntil>round.time;
           const ready=p.killer==="prototype"?p.rocketReady<=round.time&&(aim!=="breach"||p.breachAmmo>0):
             followup||(p.pulseReady<=round.time&&p.cooldown<=0);
-          if(aim&&ready&&!p.mother){
+          if(p.blade){
+            if(!aim&&!p.blade.aim&&p.blade.mode==='hand'&&strike&&p.cooldown<=0&&!p.blade.lift&&round.time-p.blade.cast>.55)startAttack(round,p,'lunge',solid);
+          }else if(aim&&ready&&!p.mother){
             p.chargeMode=aim;
             p.pulseCharge=Math.min(config.pulseWindup,p.pulseCharge+dt);
             if(p.pulseCharge>=config.pulseWindup-1e-8&&(confirm&&!released||p.bot)){
@@ -2882,7 +3061,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
         if(p.attackTime>0){p.action="";p.amount=0;advanceAttack(round,p,dt,solid);solid=obstacles(round);continue;}
       }
       const selectedItem=input.itemHeld?itemContext(round,p,solid):null;
-      const normalAction=input.use?(p.botAction??context(round,p,solid)):null;
+      const normalAction=input.use&&!p.blade?.lift&&!p.blade?.aim?(p.botAction??context(round,p,solid)):null;
       const itemWork=selectedItem&&selectedItem.type!=="flashlight"?selectedItem:null;
       const action=itemWork??normalAction;
       if(p.item){
@@ -2942,6 +3121,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       if(p.id&&p.moved&&!input.walk&&mobile(p))p.noise=.68;
 
     }
+    advancePrince(round,dt);
     if(round.rockets.length)advanceRockets(round,dt);
     const previousTarget=round.chaseTarget;
     updateChase(round,obstacles(round,floorLevel(hunter)),startX,startZ);
@@ -2979,14 +3159,14 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       use:raw?.use===true,itemHeld:raw?.itemHeld===true,brush:raw?.brush===true,hit:raw?.hit===true,strikeHeld:raw?.strikeHeld===true,aim:raw?.aim===true,breachAim:raw?.breachAim===true,
       strikePress:Math.floor(number("strikePress",0,1e8)),confirmPress:Math.floor(number("confirmPress",0,1e8)),
       skillHeld:raw?.skillHeld===true,skillPress:Math.floor(number('skillPress',0,1e8)),skillRelease:Math.floor(number('skillRelease',0,1e8)),
-      aimRelease:Math.floor(number("aimRelease",0,1e8)),crouch:raw?.crouch===true,gesture:Math.floor(number("gesture",0,4)),gestureSeq:Math.floor(number("gestureSeq",0,1e8)),walk:raw?.walk===true||raw?.crouch===true};
+      aimRelease:Math.floor(number("aimRelease",0,1e8)),recallPress:Math.floor(number("recallPress",0,1e8)),crouch:raw?.crouch===true,gesture:Math.floor(number("gesture",0,4)),gestureSeq:Math.floor(number("gestureSeq",0,1e8)),walk:raw?.walk===true||raw?.crouch===true};
   }
   function view(round){
-    return {time:round.time,execution:round.execution,isolations:round.isolations,killerRevealed:round.killerRevealed,seed:round.seed,map:round.map,killer:round.killer,webAreas:round.webAreas,webThreads:round.webThreads,rockets:round.rockets,breaches:round.breaches,floorHoles:round.floorHoles,players:round.players.map(({input,route,routeKey,plan,botMotion,botAction,botClimb,escapePlan,failedGoal,lastObstacle,heldUse,lastSeen,memoryTime,patrol,stepDistance,leftFoot,nextBlood,threadStart,attackVictims,strikePress,confirmPress,aimRelease,invulnerable,aid,noise,dash,...p})=>p),
+    return {time:round.time,rifts:round.rifts,execution:round.execution,isolations:round.isolations,killerRevealed:round.killerRevealed,seed:round.seed,map:round.map,killer:round.killer,webAreas:round.webAreas,webThreads:round.webThreads,rockets:round.rockets,breaches:round.breaches,floorHoles:round.floorHoles,players:round.players.map(({input,route,routeKey,plan,botMotion,botAction,botClimb,escapePlan,failedGoal,lastObstacle,heldUse,lastSeen,memoryTime,patrol,stepDistance,leftFoot,nextBlood,threadStart,attackVictims,strikePress,confirmPress,aimRelease,invulnerable,aid,noise,dash,...p})=>p),
       relays:round.relays,pallets:round.pallets,palletDrops:round.palletDrops,gates:round.gates,hatch:round.hatch,powered:round.powered,
       windowLocks:round.windowLocks,killerWindow:round.killerWindow,trails:round.trails,chaseTarget:round.chaseTarget,remaining:round.remaining,result:round.result,events:round.events.filter(item=>round.time-item.time<=config.alertLife+.25)};
   }
-  const api={config,heartbeatStrength,names,hunters,upgrades,upgradeInfo,pulseLimit,dashLength,webZoneAt,onWebThread,items,itemContext,flashlightBeam,cameraClearance,survivorViewTarget,motherTarget,auraOccluded,visibilityVolumes,bloodRushActive,lastRushActive,innerFearActive,heroesFor,skills,has,relayBlocked,windowLockUntil,fearActive,skyReady,skillLanding,skillLift,combatAidTarget,combatAidRoute,generate,surface,floorY,deckOpenings,breachPreview,breachPreviews,profile,lobbySettings,droppingPallet,executionTarget,hunterName,hunterSpeed,wallFragments,create,step,input,view,context,predictPosition,dist,obstacles,clearAt,line,attackShape};
+  const api={config,terrorRadius,boundVictim,inRift,heartbeatStrength,names,hunters,upgrades,upgradeInfo,pulseLimit,dashLength,webZoneAt,onWebThread,items,itemContext,flashlightBeam,cameraClearance,survivorViewTarget,motherTarget,auraOccluded,visibilityVolumes,bloodRushActive,lastRushActive,innerFearActive,heroesFor,skills,has,relayBlocked,windowLockUntil,fearActive,skyReady,skillLanding,skillLift,combatAidTarget,combatAidRoute,generate,surface,floorY,deckOpenings,breachPreview,breachPreviews,profile,lobbySettings,droppingPallet,executionTarget,hunterName,hunterSpeed,wallFragments,create,step,input,view,context,predictPosition,dist,obstacles,clearAt,line,attackShape};
   if(typeof module==="object"&&module.exports)module.exports=api;
   else root.ShiftEngine=api;
 })(globalThis);
@@ -3105,7 +3285,34 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
         for(let i=0;i<4;i++)this.voice(pan,now+i*.027,520+i*94,190+i*41,.039,gain*(i%2?.54:.9),"triangle");
       }
     }
+    signal(kind){
+      // Reuse the game's existing servo and metal impacts on the global effects bus.
+      if(kind==="steel")this.metal(this.effectsBus,this.ctx.currentTime,546,.48,2.1);
+      if(kind==="hatchOpen")this.metal(this.effectsBus,this.ctx.currentTime,215,.36,1.33);
+    }
+    hatchAudio(round,listener,yaw){
+      const hatch=round.hatch,E=root.ShiftEngine;
+      const d=hatch?.open?Math.hypot(E.dist(listener,hatch),E.floorY(round.terrain,listener)):Infinity;
+      if(d>=16){
+        if(this.hatch){this.hatch.level.disconnect();this.hatch.pan.disconnect();this.hatch=null;}
+        return;
+      }
+      const ctx=this.ctx,t=ctx.currentTime;
+      if(!this.hatch){
+        const pan=ctx.createStereoPanner(),level=ctx.createGain();
+        level.gain.value=0;level.connect(pan);pan.connect(this.effectsBus);
+        this.hatch={level,pan,next:t};
+      }
+      const row=this.hatch;
+      row.pan.pan.setTargetAtTime(((hatch.x-listener.x)*Math.cos(yaw)-(hatch.z-listener.z)*Math.sin(yaw))/Math.max(.5,d),t,.078);
+      row.level.gain.setTargetAtTime((1-d/16)**1.17,t,.064);
+      if(t>=row.next){
+        // Existing low machinery ambience, with overlapping tails for the vent.
+        this.noise(row.level,t,4.2,.46,132,2.1,.64);row.next=t+.69;
+      }
+    }
     stopWorld(){
+      if(this.hatch){this.hatch.level.disconnect();this.hatch.pan.disconnect();this.hatch=null;}
       for(const pan of this.shots)pan.disconnect();
       this.shots.clear();this.nextGroan.clear();this.nextWeb.clear();
       for(const row of this.relays.values()){row.level.disconnect();row.pan.disconnect();}
@@ -3219,7 +3426,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       return beat%4===3?.142:.104;
     }
     execution(kind,id,elapsed){
-      const timeline=kind==="thing"?[[.19,"growl"],[.71,"cloth"],[3.54,"strike"],[5.54,"thump"]]:
+      const timeline=kind==="prince"?[[.19,"cloth"],[.86,"strike"],[4.62,"servo"]]:kind==="thing"?[[.19,"growl"],[.71,"cloth"],[3.54,"strike"],[5.54,"thump"]]:
         kind==="prototype"?[[.12,"servo"],[1.69,"shot"],[3.18,"servo"],[4.02,"thump"],[4.33,"grind"],[5.76,"servo"]]:
           [[.25,"cloth"],[1.35,"strike"],[2.79,"silk"],[3.27,"silk"],[3.82,"silk"],[4.32,"silk"],[4.92,"silk"]];
       if(!this.executionCue||this.executionCue.id!==id){
@@ -3284,7 +3491,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
           row.cue=now+4;
         }
       });
-      this.wounded(round,listener,yaw);this.webs(round,listener,yaw);
+      this.hatchAudio(round,listener,yaw);this.wounded(round,listener,yaw);this.webs(round,listener,yaw);
     }
   }
   root.ShiftSoundscape=Soundscape;
@@ -3310,6 +3517,10 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     const player={...b,poseTime:clock,elevation:blend(a.elevation??0,b.elevation??0,t),gaitBlend:blend(a.gaitBlend??0,b.gaitBlend??0,t),x:blend(a.x,b.x,t),z:blend(a.z,b.z,t),
       yaw:angle(a.yaw,b.yaw,t),cameraYaw:angle(a.cameraYaw??a.yaw,b.cameraYaw??b.yaw,t),
       cameraPitch:blend(a.cameraPitch??0,b.cameraPitch??0,t),gaitPhase:angle(a.gaitPhase,b.gaitPhase,t),gaitAngle:angle(a.gaitAngle,b.gaitAngle,t)};
+    if(a.blade&&b.blade&&a.blade.mode===b.blade.mode){
+      player.blade={...b.blade};
+      for(const k of ["aim","lift","x","y","z","vy"])if(Number.isFinite(a.blade[k]))player.blade[k]=blend(a.blade[k],b.blade[k],t);
+    }
     player.crouch=blend(a.crouch||0,b.crouch||0,t);
     if(a.action&&a.action===b.action)player.amount=blend(a.amount,b.amount,t);
     if(a.mother&&b.mother)player.mother={...b.mother,charge:blend(a.mother.charge,b.mother.charge,t)};
@@ -3384,7 +3595,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
         const old=oldRockets.get(rocket.id);
         return old?{...rocket,x:blend(old.x,rocket.x,ratio),y:blend(old.y,rocket.y,ratio),z:blend(old.z,rocket.z,ratio)}:rocket;
       });
-      return {...latest,players,rockets,renderTime:this.clock,
+      const rifts=(latest.rifts??[]).map(q=>({...q,length:Math.max(0,Math.min(q.end,(this.clock-q.at)*35))}));
+      return {...latest,players,rockets,rifts,renderTime:this.clock,
         effectTime:latest.time+Math.min(.052,Math.max(0,now-this.receivedAt))};
     }
     replay(round,p,now,command,age){
@@ -3467,6 +3679,10 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
         }
       }
       if(!frozen&&continuous&&!special){
+        if(latest.blade&&prior.blade&&latest.blade.mode===prior.blade.mode){
+          actor.blade={...latest.blade};
+          for(const k of ["aim","lift","x","y","z","vy"])if(Number.isFinite(prior.blade[k]))actor.blade[k]=blend(prior.blade[k],latest.blade[k],1-Math.exp(-step*46));
+        }
         if(latest.mother&&prior.mother&&latest.mother.charge>0)
           actor.mother={...latest.mother,charge:blend(prior.mother.charge,latest.mother.charge,1-Math.exp(-step*46))};
         if(latest.pulseCharge>0&&prior.chargeMode===latest.chargeMode)
@@ -4065,7 +4281,23 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     let offset,raise=0,center=.25,tilt=Math.PI/2,turn=yaw+Math.PI,forward=0,squash=1;
     let grab=0,tendrils=0,aim=0,shot=0,stomp=0,stepUp=0,grind=0,pounce=0,claws=0,wrap=0,cue=0;
     let eyeLocal,targetLocal,cut;
-    if(kind==="thing"){
+    if(kind==="prince"){
+      const deck=round.terrain.house??round.terrain.saloon?.deck;
+      const indoors=deck&&y<.4&&x>=deck.x0&&x<=deck.x1&&z>=deck.z0&&z<=deck.z1;
+      const rise=ease(t,1.55,3.8);
+      offset=-mix(distance,1.12,ease(t,0,.49));
+      center=.28+(indoors?2.05:2.81)*rise;
+      tilt=1.57-.24*rise;
+      forward=-.32*rise;
+      cue=.86;cut=1.47;wrap=ease(t,4.71,5.06);
+      if(t<cut){eyeLocal=[3.99,1.12,-.47];targetLocal=[0,1.16,-.54];}
+      else if(t<3.96){
+        eyeLocal=indoors?[1.25,2.94,1.42]:[.94,4.35+rise*1.66,1.4];
+        targetLocal=[0,.84+rise*(indoors?.94:1.55),-.54];
+      }else{
+        eyeLocal=[-4.62,1.55,.39];targetLocal=[0,1.81-.63*ease(t,4.96,6.38),-.42];
+      }
+    }else if(kind==="thing"){
       const up=ease(t,.56,2.14),released=progress(t,4.52,5.56),drop=released*released;
       offset=-mix(distance,.93,ease(t,.05,.79))-.19*ease(t,5.65,7);
       center=mix(.25,1.29,up)*(1-drop)+.24*drop;
@@ -4124,7 +4356,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       stepUp+=.08*ease(t,3.48,3.72)*(1-ease(t,3.75,4.01));
       if(t<cut){eyeLocal[0]+=.29*aim;eyeLocal[1]+=.083*recoil;}
       else{eyeLocal[0]-=.54*ease(t,cut,4.06);eyeLocal[2]-=.64*ease(t,4.22,7);targetLocal[1]-=.18*stomp;}
-    }else{
+    }else if(kind==="mother"){
       const k=progress(t,.31,1.36);
       raise=4*k*(1-k)*1.12-.13*ease(t,0,.24)*(1-ease(t,.24,.41))-.085*ring;
       const silk=ease(t,2.77,3.02)*(1-ease(t,4.9,5.25));
@@ -4178,7 +4410,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
   const {config}=root.ShiftEngine,materials=root.ShiftMaterials;
   const vertexSize=14;
   const palette={
-    ground:[.35,.405,.425],wall:[.41,.48,.48],trim:[.50,.59,.56],
+    ground:[.28,.365,.216],wall:[.41,.48,.48],trim:[.50,.59,.56],
     dark:[.16,.22,.27],machine:[.28,.45,.39],crate:[.65,.43,.26],
     pale:[.82,.88,.84],signal:[1,.57,.16],light:[.42,.84,.99],ready:[.47,.73,.62],
     active:[.61,.91,.77],blue:[.25,.62,.74],brown:[.51,.30,.15],slab:[.38,.435,.47]
@@ -4551,13 +4783,105 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       }
     }
   }
+  function roadside(mesh,b){
+    const {x,z,w,d,h,kind}=b,green=[.21,.38,.225],bark=[.30,.22,.164],alloy=[.38,.435,.42],oxide=[.57,.26,.12];
+    const v=(a,y,c)=>[x+a,y,z+c],ball=(pt,r,col,mat=wood)=>mesh.oval(pt,r,0,col,0,6,mat);
+    const pipe=(a,b,r,col,mat=wood)=>mesh.tube([a,b],[r,r],col,0,6,mat);
+    if(kind==="tree"){
+      const u=Math.sin(x*5.7+z);
+      mesh.tube([v(0,0,0),v(0,1.8,0),v(.22*u,3.8,.12),v(-.22,h+.45,0)],[.56,.36,.25,.04],bark,0,8,oldWood);
+      for(let j=0;j<6;j++){
+        const a=u+2.4*j,dx=Math.sin(a),dz=Math.cos(a),y=h-2.2+.41*j;
+        mesh.tube([v(0,y-1.42,0),v(dx*.77,y-.7,dz*.77),v(dx*1.63,y,dz*1.63)],[.154,.1,.036],bark,0,5,oldWood);
+        mesh.tube([v(dx*.26,.48,dz*.26),v(dx*.9,.02,dz*.9)],[.175,.025],bark,0,5,oldWood);
+        ball(v(dx*1.16,y+.48,dz*1.16),[1.46,1.09,1.49],tint(green,.77+j*.079+u*.16),mossSoil);
+      }
+      ball(v(0,h+.26,0),[1.47,1.21,1.52],tint(green,1.19),mossSoil);
+    }else if(kind==="cactus"){
+      const wide=Math.max(w,d)>1.45;
+      for(const j of wide?[-1,1]:[0]){
+        const a=w>d?j*w*.23:0,c=w>d?0:j*d*.23,H=h*(j<0?.77:1),r=wide?.29:.32;
+        const P=(u,y)=>v(a+(w>d?u:0),y,c+(w>d?0:u));
+        mesh.tube([P(0,0),P(0,H-.18),P(0,H)],[r,r,.07],green,0,10,mossSoil);
+        for(let i=0;i<7;i++)pipe(v(a+Math.sin(i*.898)*r,.08,c+Math.cos(i*.898)*r),v(a+Math.sin(i*.898)*r,H-.19,c+Math.cos(i*.898)*r),.019,[.46,.57,.27]);
+        for(const k of [-1,1]){
+          const y=H*(k===1?.37:.55),q=k*(wide?.44:.57);
+          mesh.tube([P(0,y),P(q,y+.14),P(q,y+.71),P(q,y+.78)],[.16,.144,.158,.04],green,0,7,mossSoil);
+          ball(P(q,y+.8),[.085,.102,.09],[.86,.24,.31]);
+        }
+        if(wide)ball(P(0,.35),[.52,.46,.51],[.48,.33,.23],stone);
+      }
+    }else if(kind==="boulder"||kind==="hedge"){
+      const hedge=kind==="hedge",col=hedge?green:[.42,.414,.393],mat=hedge?mossSoil:stone;
+      for(let i=-1;i<=1;i++)ball(v(i*w*.25,h*.36,i*d*.12),[w*.31,h*(i===0?.68:.53),d*.46],tint(col,1+i*.11),mat);
+      if(hedge)mesh.box(x,h*.42,z,w,h*.84,d*.93,green,0,0,0,mossSoil);
+    }else if(kind==="tank"){
+      const r=Math.min(w,d)*.47,C=(a,y,c)=>v(a*w,y,c*d);
+      const shell=(y1,y2,k,col)=>mesh.tube([C(0,y1,0),C(0,y2,0)],[r*k,r*k],col,0,12,rusted);
+      shell(.06,h-.19,1,alloy);ball(C(0,h-.19,0),[r,.245,r],alloy,rusted);
+      for(const y of [.23,h*.57,h-.29])shell(y,y+.074,1.06,oxide);
+      pipe(C(.37,.13,.31),C(.37,h+.18,.31),.092,oxide,iron);
+      pipe(C(.37,h+.18,.31),C(0,h+.18,0),.09,oxide,iron);
+      mesh.box(x,.12,z,w,.24,d,[.30,.33,.35],0,0,0,stone);
+      for(const sign of [-1,1])mesh.box(x+sign*(w/2-.16),h*.46,z,.19,h*.91,d-.18,alloy,0,0,0,rusted);
+    }else if(kind==="wagon"){
+      const timber=[.54,.34,.19],rim=[.24,.19,.15];
+      mesh.box(x,.77,z,w,.16,1.55,timber,.02,0,0,oldWood);
+      for(const side of [-1,1]){
+        for(let k=0;k<4;k++){
+          mesh.box(x,.93+k*.205,z+side*.716,w,.17,.1,timber,0,0,.03,oldWood);
+          mesh.box(x+side*1.85,.93+k*.205,z,.1,.17,1.54,timber,0,0,0,oldWood);
+        }
+        for(const a of [-1.57,0,1.57])mesh.box(x+a,1.22,z+.8*side,.095,1.1,.09,rim);
+        for(const a of [-1.25,1.25]){
+          const hub=v(a,.66,.923*side),pts=[];
+          for(let k=0;k<=16;k++){
+            const angle=k*Math.PI/8,pt=v(a+.637*Math.cos(angle),.66+.637*Math.sin(angle),.923*side);
+            pts.push(pt);if(k%2===0)pipe(hub,pt,.043,timber);
+          }
+          mesh.tube(pts,pts.map(()=>.071),rim,0,6,iron);ball(hub,[.145,.145,.16],oxide);
+        }
+      }
+      mesh.box(x+.54,1.36,z,1.11,1.02,1,[.42,.30,.18],.13,0,0,wood);
+    }else return false;
+    return true;
+  }
+  function footpaths(mesh,t){
+    // Wavering, eroded path edges. Grass follows the same lane mask.
+    let seed=t.seed>>>0;
+    const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+    for(const lane of t.lanes){
+      const {x,z,w,d}=lane,X=w>d,L=Math.max(w,d);
+      const at=(u,side)=>{
+        const shift=.54*Math.sin(u*.32)+.37*Math.sin(u*.46)+side*(1.46+rand()*.41);
+        return X?[x+u,.002,z+shift]:[x+shift,.004,z+u];
+      };
+      let a=at(-L/2,-1),b=at(-L/2,1);
+      for(let u=1;u<=L;u++){
+        const c=at(u-L/2,-1),e=at(u-L/2,1);
+        for(const q of [a,b,c,c,b,e])mesh.vertex(q,[.44,.357,.263],0,0,1,0,0,earth,q[0],q[2]);
+        a=c;b=e;
+      }
+    }
+    const grassMask=t.lanes.concat(t.slabs.filter(b=>b.w!==16.5&&b.w!==12.3));
+    for(let i=0;i<2140;i++){
+      const x=1+rand()*102,z=1+rand()*82;
+      if(grassMask.some(b=>Math.abs(x-b.x)<b.w/2&&Math.abs(z-b.z)<b.d/2))continue;
+      const col=tint([.28,.4,.18],.68+rand()*.67);
+      for(let j=0;j<7;j++){
+        const a=x+rand()*.68,b=z+rand()*.5;
+        mesh.flat([[a,0,b],[a+.042,0,b+.015],[a+rand()*.25,rand()*.21+.063,b+.08]],col,0);
+      }
+    }
+  }
   function floor(mesh,terrain,geometry=terrain.walls,round){
     skyline(mesh,terrain);
     if(terrain.house)houseInterior(mesh,round);
     const west=terrain.map==="west",m=paletteFor(terrain);
-    mesh.material=west?sand:terrain.house?mossSoil:slabs;
+    mesh.material=west?sand:mossSoil;
     mesh.box(config.width/2,-.282,config.depth/2,config.width,.55,config.depth,m.ground);
-    for(const {x,z,w,d} of terrain.lanes){
+    if(terrain.map==="station")footpaths(mesh,terrain);
+    else for(const {x,z,w,d} of terrain.lanes){
       if(west){
         const alongX=w>d;
         for(const lane of [-1,1])mesh.box(x+(alongX?0:lane*.94),-.011,z+(alongX?lane*.94:0),
@@ -4571,12 +4895,12 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
           horizontal?1.1:.075,.019,horizontal?.075:1.1,m.signal,0,.12);
       }
     }
-    for(const {x,z,w,d} of terrain.slabs)mesh.box(x,-.003,z,w,.032,d,m.slab,0,0,0,west||terrain.house?oldWood:slabs);
-    if(terrain.house?.garden)houseGarden(mesh,terrain.house.garden);
+    for(const {x,z,w,d} of terrain.slabs)if(west||terrain.house||!((w===16.5&&d===16.5)||(w===12.3&&d===13.6)))mesh.box(x,-.003,z,w,.032,d,m.slab,0,0,0,west||terrain.house?oldWood:slabs);
+    if(terrain.house?.garden){houseGarden(mesh,terrain.house.garden);houseGarden(mesh,{x:52,z:69.8,w:59,d:15.5});}
     mesh.material=metal;
     for(const wall of geometry){
       const {x,z,w,d,h,kind}=wall,y=wall.y??0;
-      if(kind==="houseRail")continue;
+      if(kind==="houseRail"||roadside(mesh,wall))continue;
       if(kind==="lintel"){
         mesh.box(x,wall.y+h/2,z,w,h,d,m.wall,0,0,0,west?wood:stainedConcrete);
         mesh.box(x,wall.y+.045,z,w+.02,.087,d+.021,m.dark);
@@ -5766,9 +6090,212 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       }
     }
   }
+  // A ridged blade, blackened fuller, paired quillons and a ruby set in the guard.
+  function blackthorn(mesh,grip,axis,side,count=0,scale=1){
+    const a=norm(axis),n=norm(cross(a,side)),b=cross(n,a);
+    const P=(u,v=0,w=0)=>grip.map((x,i)=>x+scale*(a[i]*u+b[i]*v+n[i]*w));
+    const soot=[.078,.069,.096],steel=[.36,.34,.405],silver=[.65,.62,.65],vein=[.23+.186*count,.015,.048];
+    const glow=count===4?2.45:.12*count;
+    const pipe=(pts,rad,col,g=0,k=7)=>mesh.tube(pts,rad.map(v=>v*scale),col,g,k,iron);
+    pipe([P(-.35),P(.25)],[.044,.045],soot);
+    for(let i=0;i<8;i++)pipe([P(-.29+i*.059),P(-.28+i*.059)],[.05,.05],steel);
+    pipe([P(-.46),P(-.36),P(-.29)],[.003,.094,.035],silver,.03,5);
+    const steps=[[.19,.079],[.37,.163],[.51,.125],[.74,.116],[1.68,.083],[2.21,.002]];
+    for(const sign of [-1,1]){
+      pipe([P(.21),P(.27,sign*.15),P(.18,sign*.32),P(.08,sign*.36),P(.018,sign*.45)],[.081,.059,.034,.023,.002],steel,.06,6);
+      pipe([P(.29),P(.45,.18*sign),P(.62,.226*sign)],[.07,.041,.002],soot);
+      pipe([P(.3),P(.42,.131*sign),P(.61,.195*sign),P(.71,.176*sign)],[.05,.033,.019,.001],silver);
+      for(const face of [-1,1]){
+        for(let i=1;i<steps.length;i++){
+          const [u,r]=steps[i-1],[v,t]=steps[i];
+          const A=P(u,0,.052*face),B=P(u,r*sign),C=P(v,0,(i===5?.002:.052)*face),D=P(v,t*sign);
+          mesh.flat([A,B,C,B,D,C],sign*face===1?[.115+count*.083,.079,.12]:[.06+count*.063,.044,.065],glow*.42);
+          pipe([B,D],[.012,i===5?.001:.011],count===4?vein:steel,glow*.64,4);
+        }
+        pipe([P(.5,.054*sign,.048*face),P(.61,0,.058*face),P(.77,.03*sign,.05*face),P(1.7,0,.058*face)],[.013,.018,.012,.002],vein,glow,4);
+      }
+    }
+    mesh.oval(P(.26),[.101*scale,.101*scale,.101*scale],0,vein,.48+glow,8);
+  }
+  function princeModel(mesh,p,time,round,first=false){
+    const s=p.blade??{mode:"hand",aim:0,count:0,cast:-6,called:-6,rest:0},film=p.cinema;
+    const yaw=p.yaw,cs=Math.cos(yaw),sn=Math.sin(yaw),pitch=first?p.cameraPitch||0:0;
+    const base=p.cinematicY??(ShiftEngine.floorY(round.terrain,p)+ShiftEngine.skillLift(p));
+    const pt=(x,y,z)=>{
+      const a=first?1.77+(y-1.77)*Math.cos(pitch)+z*Math.sin(pitch):y;
+      const f=first?z*Math.cos(pitch)-(y-1.77)*Math.sin(pitch):z;
+      return [p.x+x*cs+f*sn,base+a,p.z+f*cs-x*sn];
+    };
+    const vec=(a,b)=>a.map((v,k)=>v-b[k]),mix=(a,b,t)=>a.map((v,k)=>v+(b[k]-v)*t);
+    const dusk=[.123,.133,.18],plate=[.234,.23,.294],edge=[.47,.45,.50],coal=[.066,.064,.086],brass=[.64,.47,.228],cloth=[.226,.036,.076];
+    const phase=p.gaitPhase??0,move=p.gaitBlend||0,sway=Math.sin(phase)*move;
+    const pose=attackPose(p,p.poseTime??round.time),age=round.time-s.cast;
+    const k=pose.type==="lunge"?pose.progress:0,wipe=pose.type==="wipe"?pose.progress:0;
+    const cast=s.wrath&&age<.67?1-smoothStep(age,.34,.67):0;
+    const both=film?1:Math.max(s.aim||0,wipe>0?1-smoothStep(wipe,.64,1):0,cast),raised=s.aim*(s.count===4?1:0);
+    const roll=.036*Math.sin(time*2.35)+.052*sway;
+    const bend=.16+.045*move+.05*k+.23*(p.pickup?p.amount:0)+.33*(p.board?.strike||0);
+    const bob=.027*Math.cos(phase*2)*move+Math.sin(time*2.31)*.009;
+    const W=(x,y,z)=>pt(x,y+bob,z+bend*Math.max(0,y-.97));
+    const tube=(pts,rad,col,g=0,mat=iron,num=8)=>mesh.tube(pts,rad,col,g,num,mat);
+    const ball=(q,a,b,c,col,g=0)=>mesh.oval(q,[a,b,c],yaw,col,g,9,iron);
+    const spike=(a,b,r,col)=>tube([a,mix(a,b,.41),b],[r,r*.61,.002],col,.015,iron,5);
+    if(!first){
+      for(const d of [-1,1]){
+        const v=d*sway,foot=pt(d*.188,.115+.18*Math.max(0,-d*Math.cos(phase))*move,v*.38);
+        const hip=W(d*.164,1.08,-.06),knee=pt(d*.202,.587+.082*Math.abs(v),.125+v*.211);
+        tube([hip,knee,foot],[.158,.127,.1],coal);
+        tube([mix(foot,knee,.14),mix(foot,knee,.84),knee],[.104,.151,.117],plate);
+        ball(knee,.147,.165,.159,dusk);spike(mix(knee,foot,.21),vec(knee,[-sn*.218,-.07,-cs*.218]),.09,edge);
+        ball(foot,.145,.116,.237,dusk);
+        spike(foot,vec(foot,[-sn*.36,.075,-cs*.36]),.111,plate);
+        for(let i=0;i<3;i++)tube([W(d*.19,1.17-i*.094,-.01),W(d*.24,1.01-i*.094,0)],[.143,.176],i===0?plate:dusk);
+        for(let j=0;j<4;j++){
+          const u=j*.102,trail=-.42-.27*move+.045*Math.sin(time*3+j*.9);
+          const A=W(d*u,1.965,-.12),B=W(d*(u+.112),1.965,-.12),C=W(d*(u+.12),.34+.089*(j%3),trail),D=W(d*(u+.246),.34+.089*((j+1)%3),trail-.02);
+          mesh.flat([A,B,C,B,D,C],j%2?cloth:[.133,.024,.047],.012);
+        }
+      }
+      tube([W(0,.965,0),W(0,1.27,0),W(0,1.79,0),W(0,1.96,0)],[.26,.224,.348,.172],dusk);
+      for(let j=0;j<5;j++){
+        const a=1.23+j*.122;
+        tube([W(0,a-.054,.023),W(0,a+.075,.021)],[.225+j*.022,.243+j*.023],j===0?coal:plate);
+        for(const d of [-1,1])tube([W(0,a-.041,.257+j*.027),W(.18*d,a+.029,.18+j*.027),W(.254*d,a+.097,.113)],[.016,.028,.011],j%2?edge:brass);
+      }
+      for(const d of [-1,1]){
+        ball(W(d*.385,1.822,roll*d),.275,.221,.284,plate);
+        for(let j=0;j<3;j++){
+          const x=d*(.321+.112*j),h=1.98-.042*j;
+          spike(W(x,h,roll*d),W(x+d*(.042+j*.068),h+.34-j*.048,roll*d-.14),.09,dusk);
+        }
+        tube([W(d*.186,1.97,.148),W(d*.433,1.921,.242),W(d*.656,1.779,.09)],[.043,.056,.008],edge);
+      }
+      ball(W(0,2.117,.076),.218,.269,.226,coal);
+      for(let d of [-1,1]){
+        for(let i=0;i<3;i++){
+          const x=(.06+i*.074)*d,tip=2.79-i*.136;
+          spike(W(x,2.25,.134-i*.09),W(x*(1.55+i*.24),tip,.03-.084*i),.093,plate);
+        }
+        tube([W(d*.006,2.244,.312),W(d*.156,2.28,.237),W(d*.203,2.19,.034)],[.039,.07,.07],plate);
+        spike(W(d*.136,2.094,.216),W(d*.048,1.867,.328),.087,dusk);
+        tube([W(.02*d,2.135,.3),W(.148*d,2.135,.245),W(.20*d,2.154,.128)],[.016,.023,.013],edge);
+      }
+      spike(W(0,2.25,.30),W(0,1.908,.39),.057,edge);
+      for(let i=0;i<5;i++)tube([W((i-2)*.034,2.087,.312),W((i-2)*.026,1.958,.347)],[.01,.006],plate);
+      ball(W(-.084,2.179,.31),.062,.023,.028,[1,.51,.015],2.65);
+      ball(W(-.087,2.179,.335),.013,.035,.01,[1,.92,.45],2.94);
+    }
+    let g=first?[.435,1.454,.753]:[.53,1.06+.066*sway,.02-.206*sway],
+        dir=first?[.244,.81,.45]:[.098,-.456,-.888];
+    if(k>0){
+      const swing=smoothStep(k,.13,.98),weight=p.attackMode?smoothStep(k,0,.14):pose.amount;
+      g=mix(g,mix([.47,1.78,.57],[-.377,1.235,.814],swing),weight);
+      dir=mix(dir,[.71-1.52*swing,.86-1.46*swing,.13+.74*Math.sin(Math.PI*swing)],weight);
+    }else if(wipe>0){
+      const swing=smoothStep(wipe,.3,.49),reset=smoothStep(wipe,.63,1);
+      g=mix([-.373+.744*swing,1.44+.082*Math.sin(wipe*9),.825],g,reset);
+      dir=mix([-.82+1.66*swing,.29,.45],dir,reset);
+    }else if(cast){
+      g=mix(g,[.4-.8*smoothStep(age,0,.32),1.42,.84],cast);
+      dir=mix(dir,[.85-1.78*smoothStep(age,0,.32),.58-1.28*smoothStep(age,0,.32),.46],cast);
+    }else if(s.aim){
+      g=mix(g,[.133+.215*raised,1.49+.039*raised,.89],s.aim);
+      dir=mix(dir,[.32*raised,raised||(first?.082:Math.sin(p.cameraPitch)),1-.7*raised],s.aim);
+    }else if(s.mode!=="hand"){
+      const reach=s.mode==="pull"||s.mode==="back"?1:1-smoothStep(age,.11,.43);
+      g=mix([.509,1.20,.42],[.254,1.734,.96],reach);
+    }
+    if(p.board)g=[.37,1.26-.5*p.board.strike,.64];
+    if(p.pickup)g=[.41,1.16+.46*p.amount,.55];
+    let grip=pt(...g),axis=norm(vec(pt(...g.map((v,i)=>v+dir[i])),grip)),side=[cs,0,-sn];
+    if(film){
+      const rise=smoothStep(film.t,1.55,3.8),end=smoothStep(film.t,5.08,6.65),stab=smoothStep(film.t,.37,.87);
+      const hand=mix(W(.07,1.35,.67),W(.04,2.08,.41),rise);
+      grip=mix(hand,W(.42,.99,.32),end);
+      const through=norm(vec(film.torso,grip));
+      axis=norm(mix(mix([sn,.84,cs],through,stab),[sn*.82,-.43,cs*.82],end));
+    }
+    for(const d of [-1,1]){
+      const arm=W(d*(first?.395:.405),first?1.34:1.75,first?.092:.01);
+      const hand=d===1?grip:mix(W(-.477,1.04-.048*sway,.166+.192*sway),vec(grip,axis.map(v=>v*.219)),both);
+      const elbow=mix(arm,hand,.49);
+      elbow[0]+=cs*.179*d;elbow[2]-=sn*.179*d;elbow[1]-=.167;
+      tube([arm,elbow,hand],[.124,.097,.083],coal);
+      ball(elbow,.134,.131,.126,plate);
+      for(let j=0;j<3;j++)tube([mix(elbow,hand,.09+j*.232),mix(elbow,hand,.4+j*.232)],[.15-j*.013,.113-j*.01],j===1?dusk:plate);
+      ball(hand,.103,.119,.122,dusk);
+      for(let j=-1;j<3;j++)ball(vec(hand,[0,j*.042,-.067]),.085,.024,.061,plate);
+    }
+    if(s.mode==="hand"||film){
+      blackthorn(mesh,grip,axis,side,cast?4:s.count,first?.70:1);
+      const fling=smoothStep(wipe,.34,.47)*(1-smoothStep(wipe,.47,.71));
+      if(fling)for(let i=0;i<11;i++){
+        const dist=(first?.72:1.04)+.24*Math.sin(i),age=(wipe-.34)*4.8;
+        const drop=grip.map((v,k)=>v+axis[k]*dist+side[k]*age*(.52+i*.046));
+        drop[1]+=age*(.24*Math.cos(i)-.49*age);
+        const size=.026*fling;mesh.oval(drop,[size*1.6,size,size],yaw,[.65,.016,.046],.21,5);
+      }
+    }
+  }
+  function looseBlade(mesh,round){
+    const h=round.players[0],s=h.blade;
+    if(!s||s.mode==="hand")return;
+    const axis=norm(s.mode==="back"?[s.x-h.x,s.y-1.6-ShiftEngine.floorY(round.terrain,h),s.z-h.z]:
+      s.mode==="land"&&s.y<=.1?[s.vx*.008,-1,s.vz*.008]:[s.vx,s.mode==="fly"?s.vy:-3,s.vz]);
+    const v=round.players[s.target],pos=v?[v.x,ShiftEngine.floorY(round.terrain,v)+(v.status==="up"?1.07:.23),v.z]:[s.x,s.y,s.z];
+    const g=pos.map((q,i)=>q-axis[i]*(v?1.32:2.13));
+    blackthorn(mesh,g,axis,norm([axis[2],0,-axis[0]]),s.count);
+    if(s.mode==="pull"){
+      const tip=[h.x,ShiftEngine.floorY(round.terrain,h)+1.62,h.z];
+      mesh.tube([tip,g],[.016,.03],[.98,.09,.16],1.3,5);
+    }
+  }
+  function riftMarks(mesh,r,camera){
+    const deck=r.terrain.house??r.terrain.saloon?.deck;
+    for(const a of r.rifts??[]){
+      const reach=a.length;
+      const at=(d,u,level,y=0)=>[a.x+d*a.dx+u*a.dz,.063+level+y,a.z+d*a.dz-u*a.dx];
+      const strip=(p,q,v,w,c,alpha)=>mesh.flat([p,q,v,v,q,w],c,alpha);
+      const levels=deck?[0,deck.lift]:[0];
+      for(const level of levels){
+        for(let i=0;i<reach;i+=1){
+          const j=Math.min(i+1,reach),P=(d,u,y)=>at(d,u,level,y);
+          const [x,,z]=P(i,0);
+          if(level&&(x<deck.x0||x>deck.x1||z<deck.z0||z>deck.z1))continue;
+          if(Math.hypot(x-camera.eye[0],z-camera.eye[2])>54)continue;
+          const red=[.93,.031,.18],q=.46*Math.sin(i*53),w=.46*Math.sin((i+1)*53);
+          strip(P(i,-2),P(i,2),P(j,-2),P(j,2),[.265,.019,.116],.41);
+          strip(P(i,q),P(i,q+.124),P(j,w),P(j,w+.124),red,.94);
+          for(const d of [-1,1]){
+            strip(P(i,2*d),P(i,1.951*d),P(j,2*d),P(j,1.951*d),red,.73);
+            strip(P(i,q),P(i,q+.042),P(j,d*1.72),P(j,d*1.73),red,.74);
+          }
+          if(reach<a.end&&j>=reach){
+            strip(P(j,-2),P(j,2),P(j,-2,2.4),P(j,2,2.4),red,.31);
+            for(let k=-8;k<=8;k++)mesh.flat([P(j,k*.25),P(j,k*.25+.1),P(j-.5,k*.24,1.96+.62*Math.sin(k*14+i))],[1,.2,.3],.95);
+          }
+        }
+      }
+    }
+  }
+  function requiem(mesh,f){
+    const amount=smoothStep(f.t,4.76,6.52);
+    for(let i=0;i<34;i++){
+      const a=i*2.399,r=Math.sqrt(i+1)*.178,g=amount*smoothStep(f.t,4.74+i*.026,5.68+i*.028);
+      if(g<.01)continue;
+      const h=g*(.24+.18*Math.sin(i*5)**2),P=(x,y,z)=>f.spot(Math.sin(a)*r+x,y,Math.cos(a)*r+z);
+      mesh.tube([P(0,0,0),P(0,h,0)],[.016,.009],[.16,.41,.26],.15,4);
+      for(let j=0;j<5;j++){
+        const angle=j*1.257;
+        mesh.oval(P(.05*g*Math.sin(angle),h,.05*g*Math.cos(angle)),[.032*g,.029*g,.063*g],angle,i%3?[1,.83,.66]:[.86,.42,.88],.61,5);
+      }
+      mesh.oval(P(0,h+.017,0),[.037,.037,.037],0,[1,.6,.05],.81,5);
+    }
+  }
   function model(mesh,p,time,round){
     if(["out","escaped"].includes(p.status))return;
     const hunter=p.id===0;
+    if(hunter&&p.killer==="prince"){princeModel(mesh,p,time,round);return;}
     if(hunter&&p.killer==="prototype"){prototypeModel(mesh,p,time,round);return;}
     if(hunter&&p.killer==="mother"){motherModel(mesh,p,time,round);return;}
     const pose=hunter?attackPose(p,p.poseTime??round.time):null;
@@ -6045,6 +6572,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     model(mesh,actor,time,round);
     if(f.wrap<.97)model(mesh,{...target,x:victim[0],z:victim[2],yaw:f.turn,cameraYaw:f.turn,cameraPitch:0,
       cinemaVictim:f,gaitBlend:0,hitUntil:0,webbed:false,palletGesture:null,action:"",vault:null,item:null},time,round);
+    if(f.kind==="prince")requiem(mesh,f);
     if(f.kind==="mother"&&f.wrap>0){
       const knots=[];
       for(let k=0;k<=Math.floor(164*f.wrap);k++){
@@ -6083,8 +6611,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     }
     const age=t-f.cue;
     if(age>=0&&age<.57){
-      const burst=f.kind==="thing"?f.torso:f.spot(0,.17,.13);
-      const color=f.kind==="thing"?[.52,.17,.24]:f.kind==="prototype"?[.91,.54,.30]:[.60,.56,.47];
+      const burst=f.kind==="thing"||f.kind==="prince"?f.torso:f.spot(0,.17,.13);
+      const color=f.kind==="thing"||f.kind==="prince"?[.52,.17,.24]:f.kind==="prototype"?[.91,.54,.30]:[.60,.56,.47];
       for(let i=0;i<10;i++){
         const a=i*2.39,r=age*(.85+(i%4)*.36),x=burst[0]+Math.sin(a)*r,z=burst[2]+Math.cos(a)*r;
         const y=burst[1]+age*(.68+i%3*.38)-age*age*1.28;
@@ -6183,11 +6711,13 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
         mesh.box(...point(.14,h-.073,z+.095),.30,.07,.415,[.105,.107,.099],b.yaw,0,0,rubber);
       }
       const baseY=ShiftEngine.floorY(terrain,player)+ShiftEngine.skillLift(player),pose=attackPose(player,player.poseTime??round.time);
-      if(player.killer==="mother")motherFirstPerson(mesh,player,player.poseTime??round.time,player.yaw,player.board?0:player.cameraPitch??0,baseY);
+      if(player.killer==="prince")princeModel(mesh,player,time,round,true);
+      else if(player.killer==="mother")motherFirstPerson(mesh,player,player.poseTime??round.time,player.yaw,player.board?0:player.cameraPitch??0,baseY);
       else if(player.killer==="prototype")prototypeArms(mesh,player,player.yaw,baseY,pose,true,time);
       else actionRig(mesh,player,player.yaw,baseY,pose,true,time);
     }
     drawRockets(mesh,round);
+    if(!film&&round.players[0].blade)looseBlade(mesh,round);
     if(terrain.map==="west")rollTumbleweed(mesh,terrain,round.time);
     const h=round.players[0];
     if(h.attackMode){
@@ -6251,6 +6781,20 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
         mesh.vertex(center,col,intensity);mesh.vertex(prev,col,0);mesh.vertex(next,col,0);
         prev=next;
       }
+    }
+    const knight=round.players[0];
+    if(knight.blade&&round.execution==null&&Math.hypot(knight.x-eye[0],knight.z-eye[2])>.44){
+      const vx=Math.sin(knight.yaw),vz=Math.cos(knight.yaw),y=ShiftEngine.floorY(round.terrain,knight)+knight.blade.lift+2.084;
+      for(let i=0;i<22;i++){
+        const t=(i/22+time*.62)%1,drift=.22*Math.sin(5*t+time)*t+(i%2?.07:-.07),f=.525+.49*t;
+        haze(knight.x+vx*f+vz*drift,y+.5*t*t-.08*Math.sin(5*t),knight.z+vz*f-vx*drift,.088+.24*t,.081+.18*t,[.65,.66,.72],.24*(1-t),2);
+      }
+      haze(knight.x+.52*vx-.087*vz,y+.09,knight.z+.52*vz+.087*vx,.21,.08,[1,.63,.055],.83);
+    }
+    if(knight.blade&&round.execution){
+      const ex=round.execution,age=(round.presentationTime??round.time)-ex.at;
+      const shine=smoothStep(age,3.91,4.78)*(1-smoothStep(age,5.21,6.34));
+      if(shine>0)for(let i=0;i<34;i++)haze(ex.x-.38*Math.sin(ex.yaw),ex.y+i*.22,ex.z-.38*Math.cos(ex.yaw),.81-i*.009,.62,[1,.854,.56],shine*.345);
     }
     for(const [x,y,z,color,size] of lamps){
       const depth=view(x,y,z);
@@ -6767,6 +7311,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
         const marks=markMesh;marks.reset();groundMarks(marks,round,eye);
         relaySparks(marks,round,camera);
         atmosphere(marks,round,camera,practicalLights,time);
+        if(round.rifts?.length)riftMarks(marks,round,camera);
         if(round.terrain.map==="west")blowingSand(marks,round,camera,time);
         const help=player?.id===viewerId&&ShiftEngine.combatAidTarget(round,player);
         if(help)aidGroundLine(marks,round,player,help,time);
@@ -6832,7 +7377,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
         const trapped=viewerId===0&&player.upgrade==="inMyWeb"&&(round.webAreas??[]).length>0;
         const help=viewerId>0&&E.combatAidTarget(round,player);
         const streak=viewerId===0&&(player.perk.streakUntil??0)>round.time;
-        if(aid||vigilance||trapped||help||streak){
+        const cursed=viewerId===0&&!!player.blade;
+        if(aid||vigilance||trapped||help||streak||cursed){
           const auras=markMesh,terrain=round.terrain,walls=E.visibilityVolumes(round);
           const view={x:eye[0],y:eye[1],z:eye[2]},floor=E.floorY(terrain,player);
           const hidden=(p,y,range,ignore=null)=>{
@@ -6857,11 +7403,12 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
             }
             flush(1);
           }
-          if(trapped||streak){
+          if(trapped||streak||cursed){
             auras.reset();auras.detail=6;
             for(const survivor of round.players.slice(1)){
               if(["out","escaped"].includes(survivor.status))continue;
               const caught=trapped&&["up","down"].includes(survivor.status)&&E.webZoneAt(round,survivor);
+              if(cursed&&(E.boundVictim(round,survivor)||E.inRift(round,survivor))){model(auras,survivor,time,round);continue;}
               if(!caught&&!streak)continue;
               const height=E.floorY(terrain,survivor)+(survivor.status==="down"?.26:1.04);
               if(hidden(survivor,height,caught?65:40))model(auras,survivor,time,round);
@@ -6897,15 +7444,15 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     }
     function portrait(hero,picture,yaw=.09,stage=false){
       lastPortrait=[hero,picture,yaw,stage];
-      const size=canvas.width,height=canvas.height,head=stage==="hud",eye=head?[.09,1.66,.84]:hero===-3?[.68,2.65,5.25]:hero<0?[.6,1.65,3.69]:[.43,1.39,stage?2.64:3.02];
-      const camera=getCamera(eye,[0,head?1.625:hero===-3?.98:hero<0?1.23:.86,0],size/height);
+      const size=canvas.width,height=canvas.height,head=stage==="hud",eye=head?[.09,1.66,.84]:hero===-4?[1.08,1.74,4.11]:hero===-3?[.68,2.65,5.25]:hero<0?[.6,1.65,3.69]:[.43,1.39,stage?2.64:3.02];
+      const camera=getCamera(eye,[0,head?1.625:hero===-4?1.375:hero===-3?.98:hero<0?1.23:.86,0],size/height);
       gl.viewport(0,0,size,height);setDisplay(picture,stage?[.086,.034,.144]:[.087,.041,.134]);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       gl.uniformMatrix4fv(uniform.uView,false,camera.view);
       gl.uniformMatrix4fv(uniform.uProj,false,camera.proj);
       gl.uniform3fv(uniform.uEye,eye);gl.uniform1f(uniform.uTime,0);
       gl.uniform1i(uniform.uLightCount,0);gl.uniform1f(uniform.uEnvironment,3);gl.uniform1f(uniform.uDeckHeight,0);gl.uniform4f(uniform.uStain,0,0,0,0);
       const state=portraitMesh;state.reset();state.detail=16;
-      const actor={id:hero<0?0:1,killer:hero===-3?"mother":hero===-2?"prototype":"thing",hero,x:0,z:0,yaw,status:"up",hp:2};
+      const actor={id:hero<0?0:1,killer:hero===-4?"prince":hero===-3?"mother":hero===-2?"prototype":"thing",hero,x:0,z:0,yaw,status:"up",hp:2};
       if(stage&&!head){
         state.oval([0,-.013,.11],[1.08,.015,.68],0,[.043,.045,.043],0,16);
         state.oval([0,-.010,.11],[.57,.013,.37],0,[.024,.030,.029],0,14);
@@ -7003,6 +7550,9 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       case "crew":
         circle(16,7,3);line([[5,13],[11,11],[16,13],[23,17],[27,12]]);
         line([[14,14],[11,20],[19,22],[23,29]]);line([[12,20],[8,26],[4,25]]);break;
+      case "prince":
+        line([[16,2],[20,10],[18,21],[14,21],[12,10],[16,2],[16,18]]);
+        line([[6,16],[11,21],[21,21],[26,16]]);line([[16,21],[16,29]]);circle(16,28,2);break;
       case "thing":
         line([[4,6],[12,10],[16,8],[20,10],[28,6],[26,18],[21,26],[16,29],[11,26],[6,18],[4,6]]);
         line([[9,14],[13,16]]);line([[23,14],[19,16]]);line([[13,21],[16,23],[19,21]]);break;
@@ -7212,13 +7762,17 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     if(!audio){audio=new Context();soundscape=new ShiftSoundscape(audio);soundscape.volume(volume,true);}
     if(audio.state==="suspended")audio.resume().catch(()=>{});
   }
-  let usePress=0,strikePress=0,confirmPress=0,aimRelease=0,skillPress=0,skillRelease=0,showShapes=false;
+  let recallPress=0,usePress=0,strikePress=0,confirmPress=0,aimRelease=0,skillPress=0,skillRelease=0,showShapes=false;
   let network=null,onlineReady=false,soloId=1,buildStageRole=null,nativeFullscreen=false;
   const maps={house:"Дом на отшибе",west:"Сухой Ручей",station:"Насосная станция"};
-  const powers={thing:{title:"Импульс",lines:["Нечто рывком преодолевает до 13,2 м. Если первый рывок прошёл без попадания, в течение 1,5 с можно подготовить второй рывок на 8 м.","На пути импульса Нечто перескакивает через окно или ломает сброшенную паллету. Попадание завершает серию. Перезарядка 10 с."]},
+  const powers={prince:{title:"Проклятый меч",lines:[
+      "Скорость 4,6 м/с. Радиус террора 40 м. Зажмите ПКМ и нажмите ЛКМ для броска. При горизонтальном прицеле меч упадёт в 10 м. Во время прицеливания и секунду после броска скорость ниже на 15%.",
+      "Без меча нельзя атаковать. Через 4 с нажмите клавишу приседания (по умолчанию Ctrl). Меч тянет пронзённого выжившего 2 с со скоростью 4 м/с, затем возвращается со скоростью 25 м/с. Вы видите ауру носителя.",
+      "Гнев тьмы. После четырёх попаданий броском ПКМ поднимает Принца на 4 м или до потолка. ЛКМ выпускает раскол шириной 4 м со скоростью 35 м/с. Фронт сбивает с ног сквозь стены и этажи. След раскрывает ауры до конца матча."
+    ]},thing:{title:"Импульс",lines:["Нечто рывком преодолевает до 13,2 м. Если первый рывок прошёл без попадания, в течение 1,5 с можно подготовить второй рывок на 8 м.","На пути импульса Нечто перескакивает через окно или ломает сброшенную паллету. Попадание завершает серию. Перезарядка 10 с."]},
     prototype:{title:"Ракетница",lines:["Прототип за 0,8 с поднимает ракетницу. Снаряд летит со скоростью 60 м/с и ранит цель. Откат 8 с. При попадании по выжившему Прототип 1,8 с встряхивает ствол и движется на 60% медленнее.","Каждая отправка в изолятор даёт пробивной заряд. Он проделывает проход во внутренней стене или перекрытии. Пол под реле укреплён."]},
     mother:{title:"Паучий прыжок",lines:["Мать цепляется за стену в пределах 15 м. Удерживайте подготовку 1 секунду и подтвердите прыжок. При подготовке скорость 3,8 м/с.","На стене Мать остаётся на месте. Наведитесь на землю в радиусе 18 м, подготовьте спрыгивание за 0,3 с и подтвердите. Полёт длится 0,5 с. Выжившие видят зону приземления. В радиусе 3 м Мать ранит и опутывает паутиной. Откат 6 с. Если прыжок нанёс урон, Мать 1,8 с протирает клешни и движется на 60% медленнее.","Паутина замедляет на 5% и выдаёт тихим стрекотом. Выживший может снять её, удерживая кнопку атаки 5 секунд. При этом скорость составляет 3,7 м/с. Взаимодействия сбрасывают прогресс."]}};
-  const portraitFor=kind=>kind==="mother"?-3:kind==="prototype"?-2:-1;
+  const portraitFor=kind=>kind==="prince"?-4:kind==="mother"?-3:kind==="prototype"?-2:-1;
   const fallbackMessage="Для игры требуется поддержка WebGL. Управление рассчитано на клавиатуру и мышь.";
   const stateNames={up:"В строю",down:"Сбит",held:"В изоляторе",carried:"Захвачен",out:"Выбыл",escaped:"Эвакуирован"};
   const teamRows=[];
@@ -7240,7 +7794,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
   const defaultKeys={forward:"KeyW",back:"KeyS",left:"KeyA",right:"KeyD",walk:"ShiftLeft",crouch:"ControlLeft",emotes:"KeyG",use:"KeyE",
     strike:"Mouse0",aim:"Mouse2",breach:"KeyQ",skill:"KeyF",cameraLeft:"ArrowLeft",cameraRight:"ArrowRight",
     cameraUp:"ArrowUp",cameraDown:"ArrowDown",spectate:"KeyC",shapes:"KeyV"};
-  const controlNames={forward:"Вперёд",back:"Назад",left:"Влево",right:"Вправо",walk:"Медленный шаг",crouch:"Присесть",emotes:"Колесо эмоций",use:"Взаимодействие",
+  const controlNames={forward:"Вперёд",back:"Назад",left:"Влево",right:"Вправо",walk:"Медленный шаг",crouch:"Присесть / вернуть меч",emotes:"Колесо эмоций",use:"Взаимодействие",
     strike:"Удар / подтверждение",aim:"Способность / предмет",breach:"Взвод пробивной ракеты",skill:"Активный навык",cameraLeft:"Камера влево",cameraRight:"Камера вправо",
     cameraUp:"Камера вверх",cameraDown:"Камера вниз",spectate:"Следующий игрок",shapes:"Хитбоксы"};
   const allowedCode=code=>typeof code==="string"&&/^(?:Key[A-Z]|Digit[0-9]|Numpad[0-9]|Arrow(?:Left|Right|Up|Down)|Shift(?:Left|Right)|Control(?:Left|Right)|Space|Enter|Mouse[0-4]|Home|End|PageUp|PageDown|Insert|Delete|Backspace|BracketLeft|BracketRight|Comma|Period|Slash|Semicolon|Quote|Minus|Equal)$/.test(code);
@@ -7461,7 +8015,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
         node.onclick=()=>{loadout[selected]=skill.id;renderSlots(node.id);};
         item.append(node,caption);picker.append(item);
       }
-      if(role==="killer")grid.append(choicePicker("Улучшение · "+E.hunterName(kind),E.upgrades[kind],upgrades[kind],value=>{upgrades[kind]=value;},true));
+      if(role==="killer"&&E.upgrades[kind])grid.append(choicePicker("Улучшение · "+E.hunterName(kind),E.upgrades[kind],upgrades[kind],value=>{upgrades[kind]=value;},true));
       grid.append(slots,heading,picker,details);
       if(role==="survivor")grid.append(itemPicker(item,value=>{item=value;}));
       grid.append(note);
@@ -7497,8 +8051,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     const drawPreview=portraitDrag(()=>modelMode===0?Number(hero.value):-modelMode);
     hero.onchange=()=>{modelMode=0;modelToggle.textContent="Посмотреть Нечто";drawPreview();};
     modelToggle.onclick=()=>{
-      modelMode=(modelMode+1)%4;
-      modelToggle.textContent=["Посмотреть Нечто","Посмотреть Прототипа","Посмотреть Мать","Вернуться к выжившему"][modelMode];
+      modelMode=(modelMode+1)%5;
+      modelToggle.textContent=["Посмотреть Нечто","Посмотреть Прототипа","Посмотреть Мать","Посмотреть Принца","Вернуться к выжившему"][modelMode];
       drawPreview();
     };
     name.type="text";name.maxLength=40;name.value=profile.nickname;name.placeholder="Имя персонажа";
@@ -7681,6 +8235,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       "Короткое нажатие ЛКМ — быстрый удар. Для длинного выпада удерживайте ЛКМ и ведите цель камерой. Отпустите кнопку, чтобы завершить выпад раньше.",
       "Нажмите "+labelKey("use")+" рядом с лежащим выжившим, чтобы поднять его за 2 с. Ослепление фонариком при подъёме или переноске освобождает пленника.",
       "Удерживайте "+labelKey("crouch")+" для приседания. Зажмите "+labelKey("emotes")+", выберите жест мышью и отпустите. Можно продолжать движение.",
+      "Радиус террора — 32 м. У Падшего Принца — 40 м. Гул открытого люка слышен в пределах 16 м.",
+      "Падший Принц · Проклятый меч",...powers.prince.lines,
       "Нечто. ЛКМ — выпад щупальцем, направление можно менять камерой. Удерживайте ПКМ 0,8 с и подтвердите ЛКМ. Первый импульс проносит Нечто на 13,2 м, повторный — на 8 м. После первого рывка без попадания на повтор даётся 1,5 с. Попадание завершает серию. Откат — 10 с.",
       "Нечто перескакивает через окно и ломает сброшенную паллету на пути импульса. После серии оно замедляется на 20% на 1 с.",
       "Прототип. ЛКМ — выпад проводами. ПКМ поднимает ракетницу за 0,8 с, ЛКМ запускает ракету со скоростью 60 м/с. Откат — 8 с. При взводе и в течение 1 с после выстрела Прототип движется на 20% медленнее. При попадании по выжившему замедление сменяется на 60% на 1,8 с.",
@@ -7697,9 +8253,10 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       return;
     }
     resultShown=false;lastHeartbeat=-10;$("pulseAnchor").hidden=true;
-    gestureSeq=gesture=0;usePress=0;strikePress=0;confirmPress=0;aimRelease=0;skillPress=0;skillRelease=0;
+    gestureSeq=gesture=0;recallPress=0;usePress=0;strikePress=0;confirmPress=0;aimRelease=0;skillPress=0;skillRelease=0;
     playerId=id;simulation=round;local=isLocal;paused=false;watching=null;lastEvent=0;lastHud=0;lastMarkers=0;
     drawScale=1;frameMean=1/60;scaleChecked=performance.now()/1000;
+    $("dispatch").replaceChildren();
     look.yaw=round.players[id].cameraYaw??round.players[id].yaw;look.pitch=id?-.19:-.02;noticeUntil=0;
     clearInput();hud.hidden=false;lobby.hidden=true;modal.hidden=true;
     executionSeen=null;if(soundscape)soundscape.executionCue=null;$("executionOverlay").hidden=true;
@@ -7830,7 +8387,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     const active=!paused&&modal.hidden&&!simulation.execution;
     const has=action=>active&&held(action);
     return E.input({yaw:look.yaw,pitch:look.pitch,move:Number(has("forward"))-Number(has("back")),
-      strafe:Number(has("right"))-Number(has("left")),use:has("use"),walk:has("walk"),crouch:playerId>0&&has("crouch"),gesture,gestureSeq,
+      strafe:Number(has("right"))-Number(has("left")),use:has("use"),walk:has("walk"),crouch:has("crouch"),recallPress,gesture,gestureSeq,
       aim:playerId===0&&has("aim"),itemHeld:playerId>0&&has("aim"),breachAim:playerId===0&&has("breach"),strikeHeld:playerId===0&&has("strike"),brush:playerId>0&&has("strike"),strikePress,confirmPress,aimRelease,skillHeld:has("skill"),skillPress,skillRelease});
   }
   function message(text,t){
@@ -7845,16 +8402,33 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
   }
   const alertNames={repair:"Реле заведено",fastWindow:"Прыжок в окно",pallet:"Доска сброшена",
     fastPallet:"Прыжок через доску",isolate:"Посадка в изолятор"};
+  const dispatchIcons={
+    hatchOpen:"M3 19h18l-3-7H6z M6 12V4l12-2v10 M12 11V5m-3 3 3-3 3 3",
+    hatchClosed:"M2 19h20l-4-7H6z M12 2v8M8 6l4 4 4-4 M9 16h6",
+    power:"M14 1 4 14h7l-1 9 10-13h-7z",
+    out:"M6 17Q0 14 4 7Q7 1 14 3Q22 4 21 12Q21 15 18 17V21H6Z M9 11a1 1 0 1 0 0 .1 M16 11a1 1 0 1 0 0 .1 M10 18v3m4-3v3",
+    steel:"M12 2 9 7v9h6V7z M5 13l4 3h6l4-3 M12 16v6"
+  };
+  function dispatch(type,label,t){
+    const row=document.createElement("div");row.dataset.end=t+4;
+    row.innerHTML='<svg viewBox="0 0 24 24"><path d="'+dispatchIcons[type]+'"/></svg>';
+    const name=document.createElement("span");name.textContent=label;row.append(name);
+    $("dispatch").append(row);
+  }
   function events(round,player,t){
+    for(const row of Array.from($("dispatch").children))if(t>+row.dataset.end)row.remove();
     for(const entry of round.events){
       if(entry.id<=lastEvent)continue;
       lastEvent=entry.id;
       if(round.time-entry.time>1.8)continue;
       const nameLocal=round.players[entry.a]?.name||"Игрок";
-      const names={hatchOpen:"Открылся люк",hatchClosed:"Люк закрыт · шлюзы под напряжением",hatchExit:nameLocal+" сбегает через люк",repair:"Реле настроено",power:"Шлюзы под напряжением",gate:"Один из шлюзов открыт",
+      const names={hatchOpen:"Открылся люк",hatchClosed:"Люк закрыт",steel:"Гнев тьмы заряжен",hatchExit:nameLocal+" сбегает через люк",repair:"Реле настроено",power:"Шлюзы под напряжением",gate:"Один из шлюзов открыт",
         hold:nameLocal+" в изоляторе",rescue:nameLocal+" снова в строю",exit:nameLocal+" покидает станцию",
-        out:nameLocal+" выбывает",struggle:nameLocal+" вырывается"};
-      if(names[entry.type])message(names[entry.type],t);
+        out:nameLocal+" погибает",struggle:nameLocal+" вырывается"};
+      if(dispatchIcons[entry.type]){
+        dispatch(entry.type,names[entry.type],t);
+        if(sound&&!paused&&!document.hidden&&audio?.state==="running")soundscape.signal(entry.type);
+      }else if(names[entry.type]&&!alertNames[entry.type]&&entry.type!=="hold")message(names[entry.type],t);
       if(entry.type==="power"){playTone(315,.36,.1,"triangle");playTone(474,.62,.06);}
       if(alertNames[entry.type]&&sound&&!paused&&!document.hidden&&audio?.state==="running")soundscape.alert(entry,round.players[watching??player.id],watching===null?look.yaw:round.players[watching].yaw);
       if(entry.type==="hit"&&entry.a===player.id)playTone(78,.21,.18,"triangle");
@@ -7971,6 +8545,14 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
         player.carry!==null?"Подойдите к изолятору":m.flight?(m.flight.end.mode==="drop"?"Прыжок вниз":"Прыжок на стену"):
         cooldown>0?"Откат · "+cooldown+" с":m.charge>=charge-1e-8?labelKey("strike")+" · подтвердить":m.charge>0?"Подготовка · "+Math.floor(m.charge/charge*100)+"%":
         labelKey("aim")+(m.perch?" · выбрать точку приземления":" · навестись на стену");
+    }else if(player.blade){
+      const b=player.blade,remaining=Math.max(0,b.ready-round.time),rage=b.count===4;
+      title=rage?"Гнев тьмы":"Проклятый меч";
+      info=b.mode==="pull"?"Притяжение":b.mode==="back"?"Возвращение":b.mode!=="hand"?
+        (remaining>0?"Возврат · "+remaining.toFixed(1)+" с":labelKey("crouch")+" · вернуть"):
+        player.carry!==null?"К изолятору":b.aim?labelKey("strike")+(rage?" · раскол":" · бросок"):
+        b.rest>round.time?"Восстановление":labelKey("aim")+(rage?" · Гнев тьмы":" · меч");
+      info+="  "+b.count*25+"%";
     }else if(!player.id){
       const proto=round.killer==="prototype";
       title=player.carry===null?(proto?"Ракетница":"Импульс"):"Несёте пленника";
@@ -8004,6 +8586,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       if(player.upgrade==="thousandHits"&&player.pulseChain>0)info+=" · +"+player.pulseChain+" рывков";
       if(player.upgrade==="thinThread"&&E.onWebThread(round,player))info+=" · Нить +7%";
     }
+    const marked=player.id&&E.boundVictim(round,player),exposed=player.id&&E.inRift(round,player);
+    if(marked||exposed)info=marked?(round.players[0].blade.mode==="pull"?"Притяжение":"Меч · аура видна"):"Раскол · аура видна";
     const upgrade=E.upgradeInfo(round.killer,player.upgrade);
     if(upgrade)title+=" · "+upgrade.name;
     const role=player.id?"survivor":"killer";
@@ -8030,7 +8614,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       player.webbed?"web":player.status==="held"?"isolation":player.status==="down"?"down":
       player.perk.sprintUntil>round.time||player.boostUntil>round.time?"sprint":player.hp===1?"hurt":"healthy";
     if(kit.dataset.title!==title||kit.dataset.info!==info||kit.dataset.glyph!==statusIcon){
-      const quiet=player.id&&player.status==="up"&&!player.webbed&&watching===null;
+      const quiet=!marked&&!exposed&&player.id&&player.status==="up"&&!player.webbed&&watching===null;
       const concise=quiet?(statusIcon==="sprint"?title+"   ":"")+player.stages+" / "+E.config.maxIsolations+
         (info.includes("Ловушка")?"   −10%":""):info.replace("Удерживайте ","").replace(" · удерживайте","").replace(" с до готовности"," с");
       const label=title+" · "+info;
@@ -8154,7 +8738,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       if(!point)continue;
       if(alarm){
         const edge=point[1]>canvas.clientHeight/2?-1:1;
-        while(alertSlots.some(([x,y])=>Math.abs(x-point[0])<170&&Math.abs(y-point[1])<23))point[1]+=edge*26;
+        while(alertSlots.some(([x,y])=>Math.abs(x-point[0])<58&&Math.abs(y-point[1])<55))point[1]+=edge*60;
         alertSlots.push([point[0],point[1]]);
       }
       let node=markerPool[count++];
@@ -8163,8 +8747,19 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       node.className="world-marker"+(target.kind?" "+target.kind:"");
       node.style.transform="translate3d("+point[0]+"px,"+point[1]+"px,0) translate(-50%,-50%) scale(var(--hud-scale,1))";
       node.style.opacity=alarm?String(Math.min(1,(E.config.alertLife-(round.time-target.time))/.55)):"1";
-      const label=(alarm?(point[2]||"◆")+"  ":"")+target.name+" · "+Math.round(range)+" м";
-      if(node.textContent!==label)node.textContent=label;
+      if(alarm){
+        if(node.dataset.alarm!==target.type){
+          const symbol=target.type==="repair"?
+            '<path d="M37 9a11 11 0 0 0-13 13L9 37a5 5 0 1 0 7 7l15-15a11 11 0 0 0 13-13l-8 8-7-7z"/>':
+            '<path d="M22 10h11l-5 23h-6z"/><circle cx="24" cy="40" r="4"/>';
+          node.innerHTML='<svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="21" fill="#291035" stroke="#fef0ff" stroke-width="2"/><g fill="white">'+symbol+'</g></svg>';
+          node.dataset.alarm=target.type;node.setAttribute("aria-label",target.name);
+        }
+      }else{
+        delete node.dataset.alarm;node.removeAttribute("aria-label");
+        const label=target.name+" · "+Math.round(range)+" м";
+        if(node.textContent!==label)node.textContent=label;
+      }
     }
     for(let i=count;i<markerPool.length;i++)markerPool[i].hidden=true;
   }
@@ -8465,6 +9060,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       if(held("aim")||simulation.killer==="prototype"&&held("breach"))confirmPress++;
       else strikePress++;
     }
+    if(code===keysFor.crouch&&playerId===0)recallPress++;
     if(code===keysFor.use)usePress++;
     if(code===keysFor.skill)skillPress++;
     if(code===keysFor.spectate&&watching!==null)selectWatcher();

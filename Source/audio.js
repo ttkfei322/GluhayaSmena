@@ -105,7 +105,34 @@
         for(let i=0;i<4;i++)this.voice(pan,now+i*.027,520+i*94,190+i*41,.039,gain*(i%2?.54:.9),"triangle");
       }
     }
+    signal(kind){
+      // Reuse the game's existing servo and metal impacts on the global effects bus.
+      if(kind==="steel")this.metal(this.effectsBus,this.ctx.currentTime,546,.48,2.1);
+      if(kind==="hatchOpen")this.metal(this.effectsBus,this.ctx.currentTime,215,.36,1.33);
+    }
+    hatchAudio(round,listener,yaw){
+      const hatch=round.hatch,E=root.ShiftEngine;
+      const d=hatch?.open?Math.hypot(E.dist(listener,hatch),E.floorY(round.terrain,listener)):Infinity;
+      if(d>=16){
+        if(this.hatch){this.hatch.level.disconnect();this.hatch.pan.disconnect();this.hatch=null;}
+        return;
+      }
+      const ctx=this.ctx,t=ctx.currentTime;
+      if(!this.hatch){
+        const pan=ctx.createStereoPanner(),level=ctx.createGain();
+        level.gain.value=0;level.connect(pan);pan.connect(this.effectsBus);
+        this.hatch={level,pan,next:t};
+      }
+      const row=this.hatch;
+      row.pan.pan.setTargetAtTime(((hatch.x-listener.x)*Math.cos(yaw)-(hatch.z-listener.z)*Math.sin(yaw))/Math.max(.5,d),t,.078);
+      row.level.gain.setTargetAtTime((1-d/16)**1.17,t,.064);
+      if(t>=row.next){
+        // Existing low machinery ambience, with overlapping tails for the vent.
+        this.noise(row.level,t,4.2,.46,132,2.1,.64);row.next=t+.69;
+      }
+    }
     stopWorld(){
+      if(this.hatch){this.hatch.level.disconnect();this.hatch.pan.disconnect();this.hatch=null;}
       for(const pan of this.shots)pan.disconnect();
       this.shots.clear();this.nextGroan.clear();this.nextWeb.clear();
       for(const row of this.relays.values()){row.level.disconnect();row.pan.disconnect();}
@@ -219,7 +246,7 @@
       return beat%4===3?.142:.104;
     }
     execution(kind,id,elapsed){
-      const timeline=kind==="thing"?[[.19,"growl"],[.71,"cloth"],[3.54,"strike"],[5.54,"thump"]]:
+      const timeline=kind==="prince"?[[.19,"cloth"],[.86,"strike"],[4.62,"servo"]]:kind==="thing"?[[.19,"growl"],[.71,"cloth"],[3.54,"strike"],[5.54,"thump"]]:
         kind==="prototype"?[[.12,"servo"],[1.69,"shot"],[3.18,"servo"],[4.02,"thump"],[4.33,"grind"],[5.76,"servo"]]:
           [[.25,"cloth"],[1.35,"strike"],[2.79,"silk"],[3.27,"silk"],[3.82,"silk"],[4.32,"silk"],[4.92,"silk"]];
       if(!this.executionCue||this.executionCue.id!==id){
@@ -284,7 +311,7 @@
           row.cue=now+4;
         }
       });
-      this.wounded(round,listener,yaw);this.webs(round,listener,yaw);
+      this.hatchAudio(round,listener,yaw);this.wounded(round,listener,yaw);this.webs(round,listener,yaw);
     }
   }
   root.ShiftSoundscape=Soundscape;

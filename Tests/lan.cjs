@@ -9,7 +9,7 @@ async function run(mode){
  try{
  await new Promise((ok,no)=>{const timeout=setTimeout(()=>no("startup timeout"),4000);child.stdout.once('data',()=>{clearTimeout(timeout);ok()})});
  A.equal((await (await fetch(base+'api/status')).json()).game,'willows-whisper');
- const host=await post("create",{settings:{map:'west',killer:'mother'}}),guest=await post("join",{code:host.code});
+ const host=await post("create",{settings:{map:'west',killer:mode===3?'prince':'mother'}}),guest=await post("join",{code:host.code});
  const clients=[host,guest],snapshots=[[],[]];
  const listeners=clients.map(async(c,i)=>{
   try{const res=await fetch(base+'api/stream?'+new URLSearchParams({code:c.code,token:c.token}),{signal:stop.signal});let line='';
@@ -18,7 +18,18 @@ async function run(mode){
   }}catch(e){if(!stop.signal.aborted)throw e}
  });
  await wait(100);await post("start",host);await wait(320);
- const s=snapshots.map(a=>a.at(-1));if(mode!==2)A(s[0].hatch.open);A.deepEqual(s[0].hatch,s[1].hatch);A.equal(s[1].map,'west');
+ const s=snapshots.map(a=>a.at(-1));if(mode===3){
+   A.equal(s[0].killer,"prince");
+   for(let i=1;i<=5;i++){await post("input",{...host,sequence:i,input:{aim:true,confirmPress:1}});await wait(190)}
+   for(const arr of snapshots){const r=arr.at(-1);A.equal(r.players[0].blade.target,1);A.equal(r.players[1].hp,1);A(arr.some(m=>m.players[0].blade.mode==="fly"))}
+   await wait(3600);
+   await post("input",{...host,sequence:6,input:{recallPress:1}});await wait(420);
+   for(const arr of snapshots){const r=arr.at(-1);A.equal(r.players[0].blade.mode,"pull");A(r.players[1].z<32)}
+   await wait(2100);
+   for(const arr of snapshots)A.equal(arr.at(-1).players[0].blade.mode,"hand");
+   console.log("prince throw and recall, two clients OK");return;
+ }
+ if(mode!==2)A(s[0].hatch.open);A.deepEqual(s[0].hatch,s[1].hatch);A.equal(s[1].map,'west');
  for(let i=1;i<=6;++i){await post("input",{...clients[mode===1?1:0],sequence:i,input:{use:true},usePress:1});await wait(175);if(mode===1)break}
  await wait(150);
  for(const arr of snapshots){
@@ -28,4 +39,4 @@ async function run(mode){
  console.log(mode===2?'isolation win':mode?'escape':'close',snapshots.map(a=>a.length),'two clients OK')
  }finally{stop.abort();child.kill();await wait(200)}
 }
-run(0).then(()=>run(1)).then(()=>run(2)).catch(e=>{console.error(e);process.exitCode=1});
+run(0).then(()=>run(1)).then(()=>run(2)).then(()=>run(3)).catch(e=>{console.error(e);process.exitCode=1});
