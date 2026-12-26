@@ -1985,15 +1985,27 @@
       g=mix(g,mix([.112,1.27,.91],[.54,1.49,.62],ease),tearing);
       dir=mix(dir,[-.17+.59*ease,-.23+.46*ease,.93],tearing);
     }
-    if(p.board)g=[.37,1.26-.5*p.board.strike,.64];
+    if(p.board){
+      const b=p.board,point=smoothStep(b.progress,.04,.42)*b.turn;
+      if(s.mode==="hand"){
+        g=mix(g,first?[.29,1.46,.67]:[.30,1.40,.41],point);
+        dir=mix(dir,first?[-.19,.12,1]:[-.17,-.55,1],point);
+      }else{
+        const slash=smoothStep(b.progress,.51,.80);
+        g=mix(g,[.32+.10*slash,1.90-.45*slash,.79+.16*slash],point);
+      }
+    }
+    if(!first&&overhead>0&&!film&&dir[1]>0){
+      const room=ShiftEngine.princeLift(round,p);
+      if(room<4){
+        const clearance=room+2.81-ShiftEngine.skillLift(p)-g[1]-.12;
+        dir[1]=Math.min(dir[1],Math.max(0,clearance)*Math.hypot(dir[0],dir[2])/2.3);
+      }
+    }
     if(p.pickup)g=[.41,1.16+.46*p.amount,.55];
     let grip=pt(...g),axis=norm(vec(pt(...g.map((v,i)=>v+dir[i])),grip)),side=[cs,0,-sn];
     if(film){
-      const rise=smoothStep(film.t,1.55,3.8),end=smoothStep(film.t,5.08,6.65),stab=smoothStep(film.t,.37,.87);
-      const hand=mix(W(.07,1.35,.67),W(.04,2.08,.41),rise);
-      grip=mix(hand,W(.42,.99,.32),end);
-      const through=norm(vec(film.torso,grip));
-      axis=norm(mix(mix([sn,.84,cs],through,stab),[sn*.82,-.43,cs*.82],end));
+      grip=film.blade.grip;axis=film.blade.axis;
     }
     for(const d of [-1,1]){
       const arm=W(d*(first?.395:.405),first?1.34:1.75,first?.092:.01);
@@ -2021,7 +2033,13 @@
       const origin=pt(0,0,0);
       const digit=(x,y,z)=>pt(x,y,z).map((v,i)=>hand[i]+v-origin[i]);
       ball(hand,.103,.119-.052*spread,.122-.028*spread,dusk);
-      if(spread){
+      if(p.board&&s.mode!=="hand"&&d===1){
+        const slash=smoothStep(p.board.progress,.51,.8),y=.19-.38*slash;
+        tube([digit(-.05,.034,.06),digit(-.123,y*.60,.16),digit(-.202,y,.29)],[.041,.034,.020],edge);
+        ball(digit(-.123,y*.60,.16),.036,.036,.034,brass);
+        ball(digit(-.202,y,.29),.032,.029,.035,[1,.055,.107]);
+        for(let j=0;j<3;j++)ball(digit(0,-j*.047,.083),.068,.022,.042,plate);
+      }else if(spread){
         const flex=(rare?.shake??0)*.087;
         for(let j=0;j<4;j++){
           const x=(j-1.5)*.047,run=(.116-.017*Math.abs(j-1))*spread;
@@ -2080,21 +2098,46 @@
     const g=pos.map((q,i)=>q-axis[i]*inset);
     blackthorn(mesh,g,axis,norm([axis[2],0,-axis[0]]),s.count);
   }
+  function phantomStrike(mesh,r,camera){
+    const h=r.players[0],b=h.board,slot=r.terrain.pallets[b.index];
+    if(h.blade.mode==="hand"){wraithHands(mesh,r,camera);return;}
+    const alpha=smoothStep(b.progress,.37,.63)*(1-smoothStep(b.age,.025,.27));
+    if(!alpha)return;
+    const fall=smoothStep(b.progress,.54,1)**1.23,floor=fixtureHeight(r.terrain,slot);
+    const y=floor+1.98+1.91*(1-fall)-.24*smoothStep(b.age,0,.15);
+    const begin=mesh.length;
+    blackthorn(mesh,[slot.x,y,slot.z],[0,-1,0],[Math.cos(b.yaw),0,-Math.sin(b.yaw)],4,.81);
+    for(let i=begin;i<mesh.length;i+=vertexSize){
+      const a=mesh.buffer,edge=a[i+3]>.3;
+      a[i+3]=edge?1:.76;a[i+4]=edge?.155:.005;a[i+5]=edge?.17:.052;a[i+6]=alpha*(edge?.91:.58);a[i+11]=0;
+    }
+    for(let j=-4;j<=4;j++){
+      const x=slot.x+camera.r[0]*j*.077,z=slot.z+camera.r[2]*j*.077;
+      mesh.flat([[x,y-.86,z],[x+.026*camera.r[0],y-.6,z+.026*camera.r[2]],[x,y+1.42-.078*j*j,z]],[1,.013,.067],alpha*.66);
+    }
+  }
   function wraithHands(mesh,r,camera){
     const h=r.players[0],s=h.blade;
     const sword=s.mode==="back"?bladeFlight(r,h):null;
-    const target=r.players[s.target];
+    const board=h.board,slot=board&&r.terrain.pallets[board.index];
+    const target=slot||r.players[s.target];
     if(!sword&&!target)return;
     const v=sword?{x:sword.grip[0]+sword.axis[0]*.63,z:sword.grip[2]+sword.axis[2]*.63}:target;
-    const age=(h.poseTime??r.time)-(sword?s.returnAt:s.called),d=ShiftEngine.dist(h,v)||1;
+    const age=board?board.progress:(h.poseTime??r.time)-(sword?s.returnAt:s.called),d=ShiftEngine.dist(h,v)||1;
     const fx=(h.x-v.x)/d,fz=(h.z-v.z)/d;
-    const level=sword?sword.grip[1]+sword.axis[1]*.63:ShiftEngine.floorY(r.terrain,v)+(v.status==="up"?1.14:.34);
+    const level=board?fixtureHeight(r.terrain,slot)+.57:sword?sword.grip[1]+sword.axis[1]*.63:ShiftEngine.floorY(r.terrain,v)+(v.status==="up"?1.14:.34);
     const red=[1,.024,.047],core=[1,.265,.182],maroon=[.47,.007,.08];
-    const weight=sword?smoothStep(age,0,.065)*smoothStep(sword.distance,.04,.68):smoothStep(age,0,.11);
+    const weight=board?smoothStep(age,.20,.47)*(1-smoothStep(board.age,.028,.24)):sword?smoothStep(age,0,.065)*smoothStep(sword.distance,.04,.68):smoothStep(age,0,.11);
     if(!weight)return;
     for(const sign of [-1,1]){
       const phase=age*8+sign*1.35;
       const at=(u,y,f)=>{
+        if(board){
+          const crush=smoothStep(age,.73,1),release=smoothStep(board.age,0,.19);
+          const lateral=sign*(u*1.42+.41*(1-weight)+.21-.48*crush+.73*release);
+          const height=level+y*1.44+.37*(1-crush)+.81*f-.37*crush+.44*release;
+          return [v.x+fz*lateral+fx*f,height,v.z-fx*lateral+fz*f];
+        }
         if(sword){
           const [a,b,c]=sword.axis,side=norm([c,0,-a]);
           const along=.38*sign-.46*f;
@@ -2160,6 +2203,17 @@
     const deck=r.terrain.house??r.terrain.saloon?.deck,H=config.sword.half;
     const strip=(p,q,v,w,c,alpha)=>mesh.flat([p,q,v,v,q,w],c,alpha);
     const red=[.98,.034,.079],ember=[1,.36,.175],black=[.035,.004,.028];
+    for(const a of r.scars??[]){
+      if(Math.hypot(a.x-camera.eye[0],a.z-camera.eye[2])>54)continue;
+      const at=(theta,r)=>[a.x+Math.sin(theta)*r,a.y+.045,a.z+Math.cos(theta)*r];
+      mesh.ring(a.x,a.y+.055,a.z,1.5,1.5,0,red,.65,40);
+      for(let j=0;j<24;j++){
+        const angle=j*Math.PI/12;
+        mesh.flat([at(0,0),at(angle,1.48),at(angle+Math.PI/12,1.48)],black,.55);
+        const mid=at(angle+.18,.64);
+        mesh.flat([at(0,0),mid,at(angle+.29,.66),mid,at(angle+.29,.66),at(angle,1.42)],j%5?red:ember,.89);
+      }
+    }
     for(const a of r.rifts??[]){
       const reach=a.length,t=(r.effectTime??r.time)-a.at;
       const at=(d,u,level,y=0)=>[a.x+d*a.dx+u*a.dz,.063+level+y,a.z+d*a.dz-u*a.dx];
@@ -2237,6 +2291,40 @@
     for(let i=0;i<32;i++)
       quad(marker(i,.86),marker(i,1),marker(i+1,.86),marker(i+1,1),rose,.38);
   }
+  function roseFall(mesh,f,start){
+    if(f.t<4.38)return;
+    const a=mesh.buffer;
+    // Break the silhouette from feet to head. Tint the advancing edge.
+    for(let i=start;i<mesh.length;i+=3*vertexSize){
+      const along=(a[i]-f.victim[0])*Math.sin(f.yaw)+(a[i+2]-f.victim[2])*Math.cos(f.yaw);
+      const at=4.38+.49*Math.max(0,Math.min(1,.5-along*.46))+.09*Math.sin(i*17)**2;
+      const k=smoothStep(f.t,at,at+.18);
+      if(!k)continue;
+      for(let j=i;j<i+3*vertexSize;j+=vertexSize){
+        for(let l=0;l<3;l++)a[j+l]+=(a[i+l]-a[j+l])*k;
+        a[j+3]+=(1-a[j+3])*k;a[j+4]*=1-k;a[j+5]*=1-.6*k;a[j+6]+=1.62*k;
+      }
+    }
+    // Local origins match the body transform. Curl individual petals as they drift down.
+    for(let i=0;i<265;i++){
+      const u=(i+.5)/265,phi=i*2.39996,seed=Math.sin(i*83)**2;
+      const age=f.t-(4.43+.49*u+.09*seed);
+      if(age<=0)continue;
+      const radius=.07+.14*Math.sin(Math.PI*u);
+      const source=f.victimPoint([radius*Math.sin(phi),.05+u*1.74,radius*Math.cos(phi)]);
+      const d=(.5+seed)*Math.min(1.48,age)*1.12;
+      const x=source[0]+d*Math.sin(phi+age*.9),z=source[2]+d*Math.cos(phi+age*.9);
+      const y=Math.max(f.spot(0,.046,0)[1],source[1]+age*(.28+seed*.57)-age*age*(.94+.34*seed));
+      const scale=(.027+.041*seed)*smoothStep(age,0,.115)*(1-smoothStep(age,1.62,2.55));
+      const turn=phi+age*(4+seed*3),roll=age*6+phi,sn=Math.sin(turn),cs=Math.cos(turn);
+      const P=(u,v,h)=>[x+scale*(u*cs-v*sn),y+scale*(v*Math.sin(roll)+h),z+scale*(u*sn+v*cs*Math.cos(roll))];
+      const tip=P(0,-1,.1),mid=P(0,.63,-.26);
+      for(const sign of [-1,1]){
+        const edge=P(sign*.77,.27,.15),lip=P(sign*.35,1,.43);
+        mesh.flat([tip,mid,edge,mid,lip,edge],i%4?[.87,.016,.082]:[1,.12,.27],.33+.36*seed);
+      }
+    }
+  }
   function requiem(mesh,f){
     const amount=smoothStep(f.t,4.76,6.52);
     for(let i=0;i<34;i++){
@@ -2246,7 +2334,7 @@
       mesh.tube([P(0,0,0),P(0,h,0)],[.016,.009],[.16,.41,.26],.15,4);
       for(let j=0;j<5;j++){
         const angle=j*1.257;
-        mesh.oval(P(.05*g*Math.sin(angle),h,.05*g*Math.cos(angle)),[.032*g,.029*g,.063*g],angle,i%3?[1,.83,.66]:[.86,.42,.88],.61,5);
+        mesh.oval(P(.05*g*Math.sin(angle),h,.05*g*Math.cos(angle)),[.032*g,.029*g,.063*g],angle,i%3?[.92,.025,.089]:[.59,.015,.07],.61,5);
       }
       mesh.oval(P(0,h+.017,0),[.037,.037,.037],0,[1,.6,.05],.81,5);
     }
@@ -2545,9 +2633,13 @@
       moved:f.kind==="mother"&&t>5.28&&t<6.93,chargeMode:""};
     if(actor.mother)actor.mother={...actor.mother,height:null,perch:null,flight:null,telegraph:null,charge:0};
     model(mesh,actor,time,round);
-    if(f.wrap<.97)model(mesh,{...target,x:victim[0],z:victim[2],yaw:f.turn,cameraYaw:f.turn,cameraPitch:0,
+    const start=mesh.length;
+    if(f.kind==="prince"?f.wrap<1:f.wrap<.97)model(mesh,{...target,x:victim[0],z:victim[2],yaw:f.turn,cameraYaw:f.turn,cameraPitch:0,
       cinemaVictim:f,gaitBlend:0,hitUntil:0,webbed:false,palletGesture:null,action:"",vault:null,item:null},time,round);
-    if(f.kind==="prince")requiem(mesh,f);
+    if(f.kind==="prince"){
+      roseFall(mesh,f,start);
+      requiem(mesh,f);
+    }
     if(f.kind==="mother"&&f.wrap>0){
       const knots=[];
       for(let k=0;k<=Math.floor(164*f.wrap);k++){
@@ -2587,9 +2679,9 @@
     const age=t-f.cue;
     if(age>=0&&age<.57){
       const burst=f.kind==="thing"||f.kind==="prince"?f.torso:f.spot(0,.17,.13);
-      const color=f.kind==="thing"||f.kind==="prince"?[.52,.17,.24]:f.kind==="prototype"?[.91,.54,.30]:[.60,.56,.47];
-      for(let i=0;i<10;i++){
-        const a=i*2.39,r=age*(.85+(i%4)*.36),x=burst[0]+Math.sin(a)*r,z=burst[2]+Math.cos(a)*r;
+      const color=f.kind==="thing"||f.kind==="prince"?[.61,.013,.046]:f.kind==="prototype"?[.91,.54,.30]:[.60,.56,.47];
+      for(let i=0;i<24;i++){
+        const a=i*2.39,r=age*(1.15+(i%4)*.36),x=burst[0]+Math.sin(a)*r,z=burst[2]+Math.cos(a)*r;
         const y=burst[1]+age*(.68+i%3*.38)-age*age*1.28;
         mesh.oval([x,y,z],[.04+age*.038,.026+age*.032,.035+age*.039],a,color,.45*(1-age/.57),6);
       }
@@ -2769,7 +2861,13 @@
     if(knight.blade&&round.execution){
       const ex=round.execution,age=(round.presentationTime??round.time)-ex.at;
       const shine=smoothStep(age,3.91,4.78)*(1-smoothStep(age,5.21,6.34));
-      if(shine>0)for(let i=0;i<34;i++)haze(ex.x-.38*Math.sin(ex.yaw),ex.y+i*.22,ex.z-.38*Math.cos(ex.yaw),.81-i*.009,.62,[1,.854,.56],shine*.345);
+      if(shine>0){
+        const center=ShiftCinematics.executionFrame(round,ex.at+Math.min(age,5.2)).torso;
+        for(let i=0;i<34;i++){
+          haze(center[0],ex.y+i*.22,center[2],.80-i*.009,.62,[1,.014,.055],shine*.43);
+          haze(center[0],ex.y+i*.22,center[2],.16,.41,[1,.18,.23],shine*.48);
+        }
+      }
     }
     for(const [x,y,z,color,size] of lamps){
       const depth=view(x,y,z);
@@ -3321,9 +3419,10 @@
         const marks=markMesh;marks.reset();groundMarks(marks,round,eye);
         relaySparks(marks,round,camera);
         atmosphere(marks,round,camera,practicalLights,time);
+        if(prince.board&&prince.blade)phantomStrike(marks,round,camera);
         if(["pull","back"].includes(round.players[0].blade?.mode))wraithHands(marks,round,camera);
         if(power.glow>0&&!film)wrathLight(marks,round,prince,camera,power,time);
-        if(round.rifts?.length)riftMarks(marks,round,camera);
+        if(round.rifts?.length||round.scars?.length)riftMarks(marks,round,camera);
         if(round.terrain.map==="west")blowingSand(marks,round,camera,time);
         const help=player?.id===viewerId&&ShiftEngine.combatAidTarget(round,player);
         if(help)aidGroundLine(marks,round,player,help,time);

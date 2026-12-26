@@ -73,7 +73,7 @@ function broadcast(room){
   }else{
     const members=new Map([...room.members.values()].map(member=>[member.id,member]));
     const heroes=E.heroesFor(Object.fromEntries([...members].map(([id,member])=>[id,member.profile])));
-    const roster=heroes.map((hero,id)=>({id,hero,bot:!members.has(id),
+    const roster=heroes.map((hero,id)=>({id,hero,ready:!!members.get(id)?.ready,bot:!members.has(id),
       name:members.get(id)?.profile.nickname||(id?E.names[hero+1]:E.hunterName(room.settings.killer))}));
     for(const member of room.members.values()){
       const host=room.host===member.secret;
@@ -123,9 +123,11 @@ async function request(req,res){
     res.writeHead(200,{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-cache","X-Content-Type-Options":"nosniff"});
     res.end(page);return;
   }
-  if(req.method==="GET"&&address.pathname==="/prince-chase.wav"){
+  const theme=/^\/(thing|prototype|mother|prince)-chase\.wav$/.exec(address.pathname);
+  if(req.method==="GET"&&theme){
+    const filename=theme[1]+"-chase.wav";
     // The Windows host shares its solo client's soundtrack. Standalone hosts use their own copy.
-    const file=[path.join(__dirname,"prince-chase.wav"),path.join(__dirname,"..","Data","prince-chase.wav")].find(p=>fs.existsSync(p));
+    const file=[path.join(__dirname,filename),path.join(__dirname,"..","Data",filename)].find(p=>fs.existsSync(p));
     if(!file){res.writeHead(204,{"Cache-Control":"no-store"});res.end();return;}
     res.writeHead(200,{"Content-Type":"audio/wav","Cache-Control":"private, no-cache","X-Content-Type-Options":"nosniff"});
     const stream=fs.createReadStream(file);
@@ -145,7 +147,7 @@ async function request(req,res){
     res.on("close",()=>{if(member.stream===res){member.stream=null;member.alive=Date.now();}});
     broadcast(room);return;
   }
-  const actions=new Set(["create","join","start","input","leave","profile","settings","ping"]);
+  const actions=new Set(["create","join","start","input","leave","profile","settings","ready","ping"]);
   const action=address.pathname.startsWith("/api/")?address.pathname.slice(5):"";
   if(req.method!=="POST"||!actions.has(action))throw new RequestError(404,"Маршрут не найден.");
   const data=await body(req);
@@ -161,9 +163,13 @@ async function request(req,res){
   }
   const member=session(room,data.token);
   member.alive=Date.now();
+  if(action==="ready"){
+    if(room.round||member.id===0)throw new RequestError(409,"Нельзя изменить готовность.");
+    member.ready=data.ready===true;broadcast(room);
+  }
   if(action==="profile"){
     if(room.round)throw new RequestError(409,"Матч уже идёт.");
-    member.profile=E.profile(data.profile);broadcast(room);
+    member.ready=false;member.profile=E.profile(data.profile);broadcast(room);
   }
   if(action==="settings"){
     if(data.token!==room.host)throw new RequestError(403,"Параметры выбирает хозяин комнаты.");

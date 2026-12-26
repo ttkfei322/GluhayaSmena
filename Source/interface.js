@@ -49,6 +49,9 @@
       case "thing":
         line([[4,6],[12,10],[16,8],[20,10],[28,6],[26,18],[21,26],[16,29],[11,26],[6,18],[4,6]]);
         line([[9,14],[13,16]]);line([[23,14],[19,16]]);line([[13,21],[16,23],[19,21]]);break;
+      case "fatherRing":circle(16,19,9);circle(16,19,6);line([[11,8],[14,3],[19,3],[22,8],[16,12],[11,8]]);break;
+      case "newGrip":line([[4,26],[17,13],[20,16],[7,29],[4,26]]);line([[10,7],[25,22]]);line([[18,11],[29,3],[22,15]]);break;
+      case "motherLetter":line([[3,7],[29,7],[29,25],[3,25],[3,7],[16,17],[29,7]]);circle(16,17,3);break;
       case "prototype":
         circle(16,16,10);circle(16,16,4);for(let i=0;i<4;i++){const a=i*Math.PI/2;line([[16+Math.cos(a)*7,16+Math.sin(a)*7],[16+Math.cos(a)*14,16+Math.sin(a)*14]])}break;
       case "mother":

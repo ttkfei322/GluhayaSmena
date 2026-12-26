@@ -90,6 +90,8 @@
       const ratio=a===b?1:Math.min(1,Math.max(0,(this.clock-a.time)/(b.time-a.time)));
       const players=b.players.map((player,i)=>between(a.players[i],player,ratio,this.clock));
       if(!watching)players[id]=this.localPose(latest,now,dt,id,command);
+      for(const actor of players)if(actor.blade?.lift>0)
+        actor.blade={...actor.blade,lift:Math.min(actor.blade.lift,E.princeLift(latest,actor))};
       const oldRockets=new Map(a.rockets.map(r=>[r.id,r]));
       const rockets=b.rockets.map(rocket=>{
         const old=oldRockets.get(rocket.id);

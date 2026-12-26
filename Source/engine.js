@@ -63,6 +63,11 @@
   });
   const itemKey=id=>Object.hasOwn(items,id)?id:"flashlight";
   const upgrades=Object.freeze({
+    prince:[
+      {id:"fatherRing",name:"Кольцо отца",description:"На обратном пути меч ранит здоровых и замедляет уже раненых на 10% на 4 с. Сбить с ног возвратом нельзя."},
+      {id:"newGrip",name:"Новая рукоять",description:"После удара «Гнева тьмы» возвращает 50% заряда."},
+      {id:"motherLetter",name:"Письмо матери",description:"Приземлившись, меч оставляет до конца матча круг диаметром 3 м. Принц видит ауры выживших внутри."}
+    ],
     thing:[
       {id:"morePower",name:"ЕЩЕ СИЛЫ!",description:"В серии доступен третий рывок на 6 м. Перезарядка 12 с."},
       {id:"thousandHits",name:"Тысяча ударов",description:"Каждая успешная серия добавляет один доступный рывок к следующей серии. Каждый дополнительный рывок на 1,2 м короче предыдущего, минимум 3 м. Серия без попаданий сбрасывает бонус."},
@@ -110,7 +115,7 @@
     killer=lobbySettings({killer}).killer;
     const {spawn,relays,pallets,gates,windows}=terrain;
     const heroes=heroesFor(profiles),hunterUpgrade=profile(profiles[0]).upgrades[killer];
-    const round={time:0,isolations:0,killerRevealed:false,seed:terrain.seed,map:terrain.map,terrain,killer,rifts:[],rockets:[],rocketSequence:0,webAreas:[],webThreads:[],breaches:[],floorHoles:[],players:names.map((name,id)=>{
+    const round={time:0,isolations:0,killerRevealed:false,seed:terrain.seed,map:terrain.map,terrain,killer,rifts:[],scars:[],rockets:[],rocketSequence:0,webAreas:[],webThreads:[],breaches:[],floorHoles:[],players:names.map((name,id)=>{
       const selected=profile(profiles[id]);
       const hero=heroes[id];
       return {name:selected.nickname||(id?names[hero+1]:hunterName(killer)),hero,id,killer:id?null:killer,color:colors[id?hero+1:0],bot:!humans.includes(id),
@@ -371,6 +376,7 @@
     else if(!p.id&&p.pulseCharge>0)speed=hunterSpeed(p.killer)*config.pulseWindupSpeed;
     else if(!p.id&&p.abilitySlowUntil>time)speed=hunterSpeed(p.killer)*config.abilitySlowFactor;
     else if(!p.id&&p.cooldown>0&&!p.mother?.charge)speed*=.77;
+    if(p.id&&p.ringUntil>time)speed*=.90;
     if(p.id&&webZoneAt(round,p,time))speed*=.90;
     if(p.upgrade==="thinThread"&&onWebThread(round,p,time))speed*=1.07;
     if(p.id&&mobile(p)&&input.crouch&&!(input.brush&&p.webbed))speed=Math.min(speed,config.crouchSpeed*(p.webbed?.95:1));
@@ -392,7 +398,7 @@
   function predictPosition(round,p,input,dt){
     if(bladeLocked(p)||boundVictim(round,p)&&round.players[0].blade.mode==="pull")return p;
     if(dt<=0||p.pickup||beingLifted(round,p)||round.execution||p.executionCharge>0||droppingPallet(round,p)||p.item?.mode&&p.item.mode!=="flashlight"&&input.itemHeld||p.perkTravel||p.mother?.flight||p.mother?.perch||input.use||p.stun>0||p.vault||p.fall>0||p.attackMode||!["up","down"].includes(p.status))return p;
-    const projected={blade:p.blade,x:p.x,z:p.z,id:p.id,killer:p.killer,carry:p.carry,status:p.status,level:p.level,elevation:p.elevation,
+    const projected={blade:p.blade,ringUntil:p.ringUntil,x:p.x,z:p.z,id:p.id,killer:p.killer,carry:p.carry,status:p.status,level:p.level,elevation:p.elevation,
       stair:p.stair,fall:p.fall,upgrade:p.upgrade,skills:p.skills,perk:p.perk,webbed:p.webbed,mother:p.mother,boostUntil:p.boostUntil,wipeUntil:p.wipeUntil,recovery:p.recovery,abilitySlowUntil:p.abilitySlowUntil,pulseCharge:p.pulseCharge,cooldown:p.cooldown};
     moveActor(round,projected,input,dt,obstacles(round,floorLevel(p)),round.time+dt);
     updateElevation(round,projected,0);return projected;
@@ -1804,15 +1810,51 @@
   function terrorRadius(kind){return kind==="prince"?40:32;}
   const boundVictim=(r,p)=>r.players[0].blade?.target===p.id;
   function inRift(r,p){
+    if(r.scars?.some(a=>Math.abs(a.y-floorY(r.terrain,p))<.95&&dist(a,p)<=1.5))return true;
     return (r.rifts??[]).some(a=>{
       const x=p.x-a.x,z=p.z-a.z,u=x*a.dx+z*a.dz;
       return u>=0&&u<=a.length&&Math.abs(x*a.dz-z*a.dx)<=config.sword.half+1e-8;
     });
   }
+  // Test the whole helmet footprint against the underside of each solid slab.
   function princeLift(r,h){
     const deck=deckOf(r.terrain);
-    return deck&&houseDeck(r,h.x,h.z)&&floorY(r.terrain,h)<deck.lift-.1?
-      Math.max(0,deck.lift-floorY(r.terrain,h)-2.87):4;
+    if(!deck)return 4;
+    const floor=floorY(r.terrain,h),pad=.34;
+    if(h.x<deck.x0-.29-pad||h.x>deck.x1+.29+pad||h.z<deck.z0-.26-pad||h.z>deck.z1+.26+pad)return 4;
+    let top=r.terrain.house?6.02:6.345;
+    if(floor<deck.lift-.1){
+      const open=deckOpenings(r).some(o=>Math.abs(h.x-o.x)+pad<o.w/2&&Math.abs(h.z-o.z)+pad<o.d/2);
+      if(!open)top=deck.lift-(r.terrain.house?.22:.06);
+      const tread=stairSurface(deck,h.x,h.z);
+      if(tread&&tread.height>floor+1.93)top=Math.min(top,tread.height-.17);
+    }
+    return clamp(top-floor-2.81,0,4);
+  }
+  function markLanding(r,h,s){
+    if(h.upgrade!=="motherLetter")return;
+    const deck=deckOf(r.terrain),stair=deck&&stairSurface(deck,s.x,s.z);
+    const y=deck&&houseDeck(r,s.x,s.z)&&s.y>=deck.lift-.04?deck.lift:
+      stair&&stair.height<=s.y+.08?stair.height:0;
+    if(!r.scars.some(a=>Math.abs(a.y-y)<.01&&dist(a,s)<.015))r.scars.push({x:s.x,z:s.z,y});
+  }
+  function ringSweep(r,h,s,from){
+    if(h.upgrade!=="fatherRing")return;
+    const dx=s.x-from.x,dz=s.z-from.z;
+    for(const v of r.players.slice(1)){
+      const bit=1<<v.id;
+      if(s.contacts&bit||!mobile(v)||immune(r,v))continue;
+      const floor=floorY(r.terrain,v)+skillLift(v),high=floor+1.91-.49*(v.crouch||0);
+      // Clip the swept segment to the vertical extent first, including vertical recalls.
+      const enter=zRange(from.y,s.y,floor+.02,high,0);
+      if(enter==null)continue;
+      const last=1-zRange(s.y,from.y,floor+.02,high,0);
+      const u=clamp(((v.x-from.x)*dx+(v.z-from.z)*dz)/Math.max(1e-9,dx*dx+dz*dz),enter,last);
+      if(Math.hypot(from.x+dx*u-v.x,from.z+dz*u-v.z)>config.bodyRadius+.14)continue;
+      s.contacts|=bit;
+      if(v.hp>1)injure(r,v,"ring");
+      else v.ringUntil=r.time+4;
+    }
   }
   function riftAxis(r,h,yaw=h.yaw){
     const dx=Math.sin(yaw),dz=Math.cos(yaw),house=r.terrain.house;
@@ -1862,12 +1904,15 @@
   }
   function startReturn(r,h){
     const s=h.blade,goal=returnTarget(r,h);
+    s.contacts=0;
+    const origin={x:s.x,y:s.y,z:s.z};
     const floor=s.mode==="land"&&s.impact==="ground";
     const axis=floor?[s.vx*.008,-1,s.vz*.008]:[s.vx,s.mode==="land"?s.vy:-3,s.vz];
     const length=Math.hypot(...axis)||1;
     s.returnAxis=axis.map(v=>v/length);
     const inset=s.mode==="land"?2.21-2.67*.4:1.32;
     s.x-=s.returnAxis[0]*inset;s.y-=s.returnAxis[1]*inset;s.z-=s.returnAxis[2]*inset;
+    ringSweep(r,h,s,origin);
     // Roll once in the authoritative simulation, before the flight. Clients never roll.
     s.rare=Math.random()<.01;
     s.mode="back";s.target=null;s.returnAt=r.time;
@@ -1921,7 +1966,7 @@
       s.rare=false;
       s.aim=Math.min(1,s.aim+dt/(rage?.48:.29));h.chargeMode=rage?"wrath":"blade";
       s.queued||=confirm||h.bot;
-      if(rage)s.lift=princeLift(r,h)*s.aim;
+      if(rage)s.lift=Math.min(princeLift(r,h)*s.aim,s.lift+dt*4/.48);
       if(s.queued&&s.aim>.9999){
         if(rage){
           Object.assign(s,{mode:"slam",cast:t,wrath:true,count:0,fromLift:s.lift,
@@ -1942,6 +1987,7 @@
       s.lift=s.fromLift*(1-u*u);
       if(t>=s.impactAt-1e-8){
         s.mode="landed";s.lift=0;
+        if(h.upgrade==="newGrip")s.count=2;
         r.rifts.push({...s.axis,at:s.impactAt,length:0,hits:0});
         event(r,"wrath",{x:h.x,z:h.z});
       }
@@ -1953,7 +1999,7 @@
         const v=hit.victim;s.mode="stuck";s.target=v.id;
         injure(r,v,"sword");
       }else if(hit){
-        s.mode="land";s.impact=hit.kind;s.hitAt=t;
+        s.mode="land";s.impact=hit.kind;s.hitAt=t;markLanding(r,h,s);
       }
     }
     const v=r.players[s.target];
@@ -1977,7 +2023,9 @@
     if(s.mode==="back"){
       const goal=returnTarget(r,h),dx=goal.x-s.x,dy=goal.y-s.y,dz=goal.z-s.z;
       const k=Math.min(1,config.sword.returnSpeed*dt/Math.max(.001,Math.hypot(dx,dy,dz)));
+      const from={x:s.x,y:s.y,z:s.z};
       s.x+=k*dx;s.z+=k*dz;s.y+=k*dy;
+      ringSweep(r,h,s,from);
       if(k===1){
         s.mode="catch";s.caught=t;s.target=null;
         event(r,"catchBlade",{x:h.x,z:h.z});
@@ -2278,11 +2326,11 @@
       aimRelease:Math.floor(number("aimRelease",0,1e8)),recallPress:Math.floor(number("recallPress",0,1e8)),crouch:raw?.crouch===true,gesture:Math.floor(number("gesture",0,4)),gestureSeq:Math.floor(number("gestureSeq",0,1e8)),walk:raw?.walk===true||raw?.crouch===true};
   }
   function view(round){
-    return {time:round.time,rifts:round.rifts,execution:round.execution,isolations:round.isolations,killerRevealed:round.killerRevealed,seed:round.seed,map:round.map,killer:round.killer,webAreas:round.webAreas,webThreads:round.webThreads,rockets:round.rockets,breaches:round.breaches,floorHoles:round.floorHoles,players:round.players.map(({input,route,routeKey,plan,botMotion,botAction,botClimb,escapePlan,failedGoal,lastObstacle,heldUse,lastSeen,memoryTime,patrol,stepDistance,leftFoot,nextBlood,threadStart,attackVictims,strikePress,confirmPress,aimRelease,invulnerable,aid,noise,dash,...p})=>p),
+    return {time:round.time,rifts:round.rifts,scars:round.scars,execution:round.execution,isolations:round.isolations,killerRevealed:round.killerRevealed,seed:round.seed,map:round.map,killer:round.killer,webAreas:round.webAreas,webThreads:round.webThreads,rockets:round.rockets,breaches:round.breaches,floorHoles:round.floorHoles,players:round.players.map(({input,route,routeKey,plan,botMotion,botAction,botClimb,escapePlan,failedGoal,lastObstacle,heldUse,lastSeen,memoryTime,patrol,stepDistance,leftFoot,nextBlood,threadStart,attackVictims,strikePress,confirmPress,aimRelease,invulnerable,aid,noise,dash,...p})=>p),
       relays:round.relays,pallets:round.pallets,palletDrops:round.palletDrops,gates:round.gates,hatch:round.hatch,powered:round.powered,
       windowLocks:round.windowLocks,killerWindow:round.killerWindow,trails:round.trails,chaseTarget:round.chaseTarget,remaining:round.remaining,result:round.result,events:round.events.filter(item=>round.time-item.time<=config.alertLife+.25)};
   }
-  const api={config,beginMatch,bladeLocked,bladeBusy,catchGrip,returnTarget,swordPath,riftAxis,terrorRadius,boundVictim,inRift,heartbeatStrength,names,hunters,upgrades,upgradeInfo,pulseLimit,dashLength,webZoneAt,onWebThread,items,itemContext,flashlightBeam,cameraClearance,survivorViewTarget,motherTarget,auraOccluded,visibilityVolumes,bloodRushActive,lastRushActive,innerFearActive,heroesFor,skills,has,relayBlocked,windowLockUntil,fearActive,skyReady,skillLanding,skillLift,combatAidTarget,combatAidRoute,generate,surface,floorY,deckOpenings,breachPreview,breachPreviews,profile,lobbySettings,droppingPallet,executionTarget,hunterName,hunterSpeed,wallFragments,create,step,input,view,context,predictPosition,dist,obstacles,clearAt,line,attackShape};
+  const api={config,beginMatch,princeLift,bladeLocked,bladeBusy,catchGrip,returnTarget,swordPath,riftAxis,terrorRadius,boundVictim,inRift,heartbeatStrength,names,hunters,upgrades,upgradeInfo,pulseLimit,dashLength,webZoneAt,onWebThread,items,itemContext,flashlightBeam,cameraClearance,survivorViewTarget,motherTarget,auraOccluded,visibilityVolumes,bloodRushActive,lastRushActive,innerFearActive,heroesFor,skills,has,relayBlocked,windowLockUntil,fearActive,skyReady,skillLanding,skillLift,combatAidTarget,combatAidRoute,generate,surface,floorY,deckOpenings,breachPreview,breachPreviews,profile,lobbySettings,droppingPallet,executionTarget,hunterName,hunterSpeed,wallFragments,create,step,input,view,context,predictPosition,dist,obstacles,clearAt,line,attackShape};
   if(typeof module==="object"&&module.exports)module.exports=api;
   else root.ShiftEngine=api;
 })(globalThis);

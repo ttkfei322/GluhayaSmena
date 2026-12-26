@@ -20,7 +20,7 @@ async function run(){
    assert.equal(path,'./prince-chase.wav');requests++;
    return {ok:true,status:200,arrayBuffer:async()=>new ArrayBuffer(0)};
  };
- await Promise.all([sound.preparePrince(),sound.preparePrince()]);
+ await Promise.all([sound.prepareTheme("prince"),sound.prepareTheme("prince")]);
  assert.equal(requests,1);
  sound.music('match',null);
  sound.music('match','mother');
@@ -35,10 +35,18 @@ async function run(){
  assert.equal(stopped.length,1);
  sound.music('match','prince');sound.stop();
  assert.equal(started.length,2);assert.equal(stopped.length,2);
+ for(const killer of ["thing","prototype","mother"]){
+   global.fetch=async path=>{assert.equal(path,"./"+killer+"-chase.wav");return {ok:true,arrayBuffer:async()=>new ArrayBuffer(0)}};
+   await sound.prepareTheme(killer);
+   sound.music("match",killer);
+   assert.equal(sound.score.key,killer+"-chase");
+   assert.equal(sound.score.source.loop,true);
+ }
+ sound.stop();
  global.fetch=async()=>({ok:true,status:204});
  const absent=new ShiftSoundscape(ctx);absent.schedule=()=>{};
- await absent.preparePrince();absent.music('match','prince');
- assert.equal(absent.score.key,'prince');assert.equal(started.length,2);
+ await absent.prepareTheme("prince");absent.music('match','prince');
+ assert.equal(absent.score.key,'prince');assert.equal(started.length,5);
  console.log('Chase bus, loop, stop and fallback OK');
 }
 run().catch(e=>{console.error(e);process.exitCode=1});

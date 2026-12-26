@@ -10,14 +10,25 @@ async function run(mode){
  await new Promise((ok,no)=>{const timeout=setTimeout(()=>no("startup timeout"),4000);child.stdout.once('data',()=>{clearTimeout(timeout);ok()})});
  A.equal((await (await fetch(base+'api/status')).json()).game,'willows-whisper');
  const host=await post("create",{settings:{map:'west',killer:mode>=3?'prince':'mother'}}),guest=await post("join",{code:host.code});
+ const lobby=[[],[]];
  const clients=[host,guest],snapshots=[[],[]];
  const listeners=clients.map(async(c,i)=>{
   try{const res=await fetch(base+'api/stream?'+new URLSearchParams({code:c.code,token:c.token}),{signal:stop.signal});let line='';
   for await(const packet of res.body){line+=Buffer.from(packet).toString();const lines=line.split('\n\n');line=lines.pop();
-   for(const chunk of lines)if(chunk.startsWith('data: ')){const data=JSON.parse(chunk.slice(6));if(data.round)snapshots[i].push(data.round)}
+   for(const chunk of lines)if(chunk.startsWith('data: ')){const data=JSON.parse(chunk.slice(6));if(data.phase==="lobby")lobby[i].push(data);if(data.round)snapshots[i].push(data.round)}
   }}catch(e){if(!stop.signal.aborted)throw e}
  });
- await wait(100);await post("start",host);await wait(320);
+ await wait(100);await post("ready",{...guest,ready:true});await wait(100);
+ for(const [i,packets] of lobby.entries()){
+   const p=packets.at(-1);A.equal(p.host,i===0);A(p.roster.find(a=>a.id===guest.id).ready);
+   if(i)A.equal(p.roster[0].hero,null);
+ }
+ if(mode===1)for(const kind of ["thing","prototype","mother"]){
+   const res=await fetch(base+kind+"-chase.wav");A.equal(res.status,200);
+   const b=Buffer.from(await res.arrayBuffer());
+   A.equal(b.readUInt32LE(40)/b.readUInt32LE(28),kind==="thing"?33:34.5);
+ }
+ await post("start",host);await wait(320);
  for(const arr of snapshots)A(arr.at(-1).time<0);
  await wait(4000);
  const s=snapshots.map(a=>a.at(-1));if(mode>=3){

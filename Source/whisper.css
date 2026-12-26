@@ -85,3 +85,43 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
  .primary-nav{gap:7px;transform:rotate(-2deg)}
  .utility-nav .icon-button,.top-profile{width:37px;height:37px}
 }
+
+/* Role selection and the shared pre-match stage */
+#stageBack{border:0;background:#160925;color:#fceaff;box-shadow:-4px 3px #ff1386;font:italic 900 14px var(--display);text-transform:uppercase;transform:skew(-9deg);padding:9px 18px}
+#stageBack:hover{background:#a50fc9}
+#stageTrail{margin:4vh 0 2.8vh;color:#ff93cf;font:italic 1000 clamp(13px,1.3vw,20px) var(--display);letter-spacing:.035em;text-transform:uppercase;text-shadow:2px 3px #0f021e}
+#lobby[data-screen=roles] .menu-brand{margin-bottom:5vh}
+#roleNav #crew{width:96%;padding-left:6%}
+#roleNav #hunter{width:86%;padding-left:6%}
+#roleNav button+button,#kitNav button+button{margin-left:5%;width:86%;transform:rotate(3deg)}
+#roleNav button:hover,#kitNav button:hover{transform:translateX(10px) rotate(1deg)}
+#roleNav span,#kitNav span{font-size:clamp(17px,2.1vw,31px)}
+#lobby[data-screen=stage] .menu-brand{display:none}
+#lobby[data-screen=stage]{padding-top:6vh}
+#lobby[data-screen=stage] .menu-shell{width:min(42vw,550px);padding-bottom:105px}
+#lobby[data-screen=stage] #stageTrail{margin-top:7vh;margin-bottom:4vh}
+#lobby[data-screen=stage]:has(#online:not([hidden])) #stageTrail{margin:3vh 0}
+#lobby #deploy{position:fixed;bottom:6vh;left:46%;width:clamp(237px,26vw,435px);min-height:clamp(53px,8vh,84px);z-index:7;transform:translateX(-50%) rotate(-3deg);transform-origin:center;background:#fff0ff}
+#lobby #deploy:before{background:linear-gradient(108deg,#7419ee,#ee087c 83%)}
+#lobby #deploy:hover{transform:translateX(-50%) rotate(1deg) scale(1.05);background:#ffd3fa}
+#lobby #deploy span{font-size:clamp(14px,1.65vw,25px)}
+#lobby #deploy:after{border-color:white}
+#lobby #online .room-actions,#lobby #roomKillerField{display:none}
+#lobby #online{max-width:min(440px,100%);margin-top:3vh;border-radius:0;padding:14px 18px;max-height:42vh;overflow:auto;scrollbar-color:#b661ff #130626}
+#online .room-fields{margin:0 0 5px}
+#online #roomCode{font:900 19px var(--display);letter-spacing:.13em;max-width:100%;width:100%;text-transform:uppercase}
+#online #roomCode::placeholder{font-size:14px;letter-spacing:normal}
+#onlineStatus{margin:6px 0 0;font-weight:650;font-size:13px}
+#online .ready{border-color:#ff389f;background:#60216c}
+#online .room-heading{margin:6px 0;font-size:14px}
+#lobby[data-screen=stage]:has(#online:not([hidden])) .utility-nav{position:fixed;top:auto;bottom:4vh;left:5vw;right:auto}
+#lobby[data-screen=stage]:has(#online:not([hidden])) .utility-nav button{width:3.3vw;min-width:32px;height:3.3vw;min-height:32px}
+#modal[data-pane=actors] .dialog{width:min(88vw,840px)}
+.actor-options{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;padding:8px 0 14px}
+.actor-card{display:flex;flex-flow:column;justify-content:center;align-items:center;gap:7px;min-width:0;background:linear-gradient(160deg,#480d6c,#100718);border:1px solid #9953ee;transition:transform .15s;border-radius:0;padding:6px;cursor:pointer}
+.actor-card:hover,.actor-card[aria-pressed=true]{background:linear-gradient(140deg,#8a29e2,#ff158e);border-color:#ffeafb;transform:translateY(-4px)}
+.actor-card canvas{width:100%;max-height:31vh;object-fit:contain}
+.actor-card span{font:italic 900 clamp(12px,1.15vw,18px) var(--display);color:white;line-height:1.14;text-align:center}
+@media(max-height:700px){#lobby[data-screen=stage]{padding-top:3vh}#lobby #online{max-height:39vh}#lobby #kitNav .menu-item{min-height:45px}#lobby #deploy{bottom:4vh}}
+
+#lobby[data-screen=stage] .character-stage strong{font-size:clamp(19px,2.7vw,50px)}

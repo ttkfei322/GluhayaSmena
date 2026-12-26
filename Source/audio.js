@@ -288,27 +288,29 @@
         track.next=t+compose.call(this,track,t,track.step++);
       }
     }
-    preparePrince(){
-      if(this.princeLoad)return this.princeLoad;
-      this.princeLoad=fetch("./prince-chase.wav").then(async response=>{
+    prepareTheme(kind){
+      if(!["thing","prototype","mother","prince"].includes(kind))return;
+      this.tracks??=new Map();
+      if(this.tracks.has(kind))return this.tracks.get(kind).loading;
+      const track={buffer:null};
+      this.tracks.set(kind,track);
+      track.loading=fetch("./"+kind+"-chase.wav").then(async response=>{
         if(!response.ok||response.status===204)return;
         const buffer=await this.ctx.decodeAudioData(await response.arrayBuffer());
-        if(buffer.duration<1)return;
-        // The bundled 160 BPM loop is exactly 32 bars. Keep the first downbeat.
-        this.princeTheme={buffer,loopStart:0};
-      }).catch(()=>{ /* A missing or unreadable local soundtrack keeps the default chase. */ });
-      return this.princeLoad;
+        if(buffer.duration>=1)track.buffer=buffer;
+      }).catch(()=>{ /* The procedural score stays active if decoding fails. */ });
+      return track.loading;
     }
     music(scene,killer=null,quiet=false){
       this.bed=this.changeTrack(this.bed,scene,scene==="lobby"?.62:quiet?.29:killer?.40:.72);
-      const theme=killer==="prince"&&this.princeTheme;
-      this.score=this.changeTrack(this.score,theme?"prince-organ":killer,theme ? .46 : killer ? .65 : 0);
+      const theme=this.tracks?.get(killer)?.buffer;
+      this.score=this.changeTrack(this.score,theme?killer+"-chase":killer,theme ? .46 : killer ? .65 : 0);
       this.schedule(this.bed,this.ambient);
       if(!theme){this.schedule(this.score,this.chase);return;}
       if(this.score.source)return;
       const source=this.score.source=this.ctx.createBufferSource();
-      source.buffer=theme.buffer;source.loop=true;source.loopStart=theme.loopStart;
-      source.loopEnd=theme.buffer.duration;source.connect(this.score.bus);
+      source.buffer=theme;source.loop=true;source.loopStart=0;
+      source.loopEnd=theme.duration;source.connect(this.score.bus);
       source.onended=()=>source.disconnect();
       source.start();
     }

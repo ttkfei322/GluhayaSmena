@@ -95,15 +95,21 @@ h1{font-size:clamp(62px,9vw,132px);letter-spacing:-.085em;line-height:.83;margin
       <img class="brand-mark" alt="" src="@FAIRY@">
       <h1>Willow’s <strong>Whisper</strong></h1>
     </header>
-    <nav class="primary-nav" aria-label="Главное меню">
+    <nav id="homeNav" class="primary-nav" aria-label="Главное меню">
       <button class="menu-item" id="botMenu" aria-expanded="false"><span>Игра с ботами</span></button>
       <button class="menu-item" id="onlineToggle" aria-expanded="false"><span>Лобби</span></button>
     </nav>
+    <button id="stageBack" class="flat" hidden>← Назад</button>
+    <div id="stageTrail" hidden></div>
+    <nav class="primary-nav" id="roleNav" hidden aria-label="Выбор роли">
+      <button class="menu-item" id="crew"><span>За выжившего</span></button>
+      <button class="menu-item" id="hunter"><span>За убийцу</span></button>
+    </nav>
+    <nav class="primary-nav" id="kitNav" hidden aria-label="Перед матчем">
+      <button class="menu-item" id="selectActor"><span>Персонаж</span></button>
+      <button class="menu-item" id="selectKit"><span>Билд</span></button>
+    </nav>
     <section class="solo-panel" id="soloPlay" hidden aria-label="Игра с ботами">
-      <div class="buttons">
-        <button class="role" id="crew" aria-pressed="true">Выживший</button>
-        <button class="role" id="hunter" aria-pressed="false">Контроллер</button>
-      </div>
       <label class="solo-choice" id="soloKillerField" for="soloKiller" hidden>Контроллер
         <select id="soloKiller"><option value="thing">Нечто</option><option value="prototype">Прототип</option><option value="mother">Мать</option><option value="prince">Падший Принц</option></select>
       </label>
@@ -130,6 +136,7 @@ h1{font-size:clamp(62px,9vw,132px);letter-spacing:-.085em;line-height:.83;margin
       <p id="onlineStatus" aria-live="polite">Создайте комнату или введите код комнаты друга.</p>
     </section>
   </main>
+  <button class="menu-item" id="deploy" hidden><span>Начать матч</span></button>
   <figure id="characterStage" class="character-stage">
     <canvas id="stageCanvas" aria-label="Трёхмерная модель вашего персонажа"></canvas>
     <figcaption><strong id="stageName"></strong><small id="stageRole"></small></figcaption>

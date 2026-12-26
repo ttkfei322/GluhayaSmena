@@ -139,10 +139,12 @@
     const label=profile.nickname?"Профиль · "+profile.nickname:"Выбор персонажа";
     $("profileButton").title=label;$("profileButton").setAttribute("aria-label",label);
   }
+  let modePage="home",playingOnline=false,connecting=false,roomReady=false;
+  const controllerSelect=()=>$(playingOnline?"roomKiller":"soloKiller");
   function stageCharacter(){
     const self=network?.lobby?.roster.find(player=>player.id===network.id);
-    const killer=buildStageRole?buildStageRole==="killer":network?network.id===0:!$("soloPlay").hidden&&soloId===0;
-    const kind=(network?$("roomKiller"):$("soloKiller")).value;
+    const killer=buildStageRole?buildStageRole==="killer":network?network.id===0:modePage==="stage"&&soloId===0;
+    const kind=controllerSelect().value;
     const hero=killer?portraitFor(kind):self?.hero??profile.hero??0;
     return {hero,name:killer?E.hunterName(kind):heroNames[hero],role:killer?"Контроллер":"Выживший"};
   }
@@ -226,7 +228,7 @@
   }
   const survivorItems=Object.entries(E.items).map(([id,item])=>({id,...item}));
   const itemPicker=(current,select)=>choicePicker("Предмет на матч",survivorItems,current,select);
-  const chosenController=()=>(network?$("roomKiller"):$("soloKiller")).value;
+  const chosenController=()=>controllerSelect().value;
   function openBuild(lockedRole=null,back=closeDialog){
     const {builds,upgrades}=E.profile(profile),kind=chosenController();
     let role=lockedRole??(stageCharacter().hero<0?"killer":"survivor"),selected=0;
@@ -542,7 +544,7 @@
   function menu(){
     if(playerId===null){
       if(!modal.hidden)(settingsBack??closeDialog)();
-      else panels(false,false);
+      else stageBack();
       return;
     }
     if(simulation.execution&&!simulation.result)return;
@@ -624,7 +626,7 @@
     deathStart=null;$("lastLight").hidden=true;
     if(network)leaveRoom(true);
     soundscape?.stopWorld();releaseMouse();playerId=null;watching=null;simulation=preview;paused=false;previewDrawn="";
-    lobby.hidden=false;hud.hidden=true;modal.hidden=true;$("blindEffect").hidden=true;$("executionOverlay").hidden=true;executionSeen=null;
+    showPage("home");lobby.hidden=false;hud.hidden=true;modal.hidden=true;$("blindEffect").hidden=true;$("executionOverlay").hidden=true;executionSeen=null;
   }
   function endGame(){
     soundscape?.stop();releaseMouse();paused=true;
@@ -1059,7 +1061,8 @@
     $("startRoom").hidden=true;$("leaveRoom").hidden=true;$("createRoom").disabled=false;$("joinRoom").disabled=false;
     $("roomMap").disabled=false;$("roomKiller").disabled=false;$("roomKillerField").hidden=false;$("roomRoster").hidden=true;$("inviteRow").hidden=true;
     $("roomBuild").hidden=true;$("roomHeading").hidden=true;
-    if(update)onlineStatus("Создайте комнату или введите код комнаты друга.");
+    roomReady=false;
+    if(update)showPage("roles");else if(modePage==="stage")refreshStage();
   }
   async function room(make){
     enableAudio();
@@ -1067,11 +1070,11 @@
     if(!renderer){onlineStatus(fallbackMessage,true);return;}
     const code=$("roomCode").value.trim().toUpperCase();
     if(!make&&!code){onlineStatus("Введите код комнаты.",true);return;}
-    onlineStatus("Подключаемся…");$("createRoom").disabled=true;$("joinRoom").disabled=true;
+    connecting=true;refreshStage();onlineStatus("Подключаемся…");$("createRoom").disabled=true;$("joinRoom").disabled=true;
     try{
       const data=await api(make?"create":"join",{code,profile,settings:chosenLobby()});
       const connection={...data,motion:new ShiftNetworkMotion(),lastSend:0,sequence:0,pending:0,sent:""};
-      network=connection;
+      network=connection;soloId=data.host?0:1;playingOnline=true;showPage("stage");
       $("roomKillerField").hidden=!data.host;
       $("roomCode").value=data.code;
       const internet=location.protocol==="https:"&&location.hostname!=="station.invalid";
@@ -1098,6 +1101,8 @@
           leaveRoom(false);onlineStatus("Хост закрыл лобби.",true);
         }else if(packet.phase==="lobby"){
           connection.lobby=packet;
+          roomReady=packet.roster.find(p=>p.id===connection.id)?.ready||false;
+          refreshStage();
           $("startRoom").hidden=!packet.host;
           if(!packet.host)setRoomSettings(packet.settings,false);
           const roster=$("roomRoster");roster.hidden=false;$("roomHeading").hidden=false;$("roomBuild").hidden=false;
@@ -1114,6 +1119,7 @@
                 if(member.bot)row.append(UI.icon("bot"));
                 row.append(member.name+(member.id===data.id?" · вы":""));
               }
+              if(member.ready){row.classList.add("ready");row.append(" ✓");}
               return row;
             }));
           }
@@ -1134,7 +1140,7 @@
       };
     }catch(error){
       onlineStatus(error.message,true);$("createRoom").disabled=false;$("joinRoom").disabled=false;
-    }
+    }finally{connecting=false;refreshStage();}
   }
   function sendInput(t,command,edge=false){
     const c=network;
@@ -1159,7 +1165,7 @@
     const t=timestamp/1000,elapsed=Math.max(0,t-previous),dt=Math.min(.042,elapsed);previous=t;
     const audible=sound&&audio?.state==="running"&&!document.hidden;
     if(audible){
-      if(playerId!==null&&simulation.killer==="prince"&&!soundscape.princeLoad)soundscape.preparePrince();
+      if(playerId!==null&&!soundscape.tracks?.has(simulation.killer))soundscape.prepareTheme(simulation.killer);
       const target=simulation.chaseTarget;
       const chased=playerId!==null&&watching===null&&!paused&&!simulation.execution&&!simulation.result&&target!=null&&(playerId===0||playerId===target);
       soundscape.music(playerId===null?"lobby":"match",chased?simulation.killer:null,paused||Boolean(simulation.result||simulation.execution));
@@ -1248,15 +1254,92 @@
   }
   try{renderer=ShiftRenderer.make(canvas);}
   catch(error){$("soloStart").disabled=true;dialog("Сцена недоступна",[fallbackMessage,error.message],[["Закрыть",()=>{modal.hidden=true;},true]]);}
-  function chooseSolo(id){
-    soloId=id;$("crew").setAttribute("aria-pressed",String(id===1));$("hunter").setAttribute("aria-pressed",String(id===0));
-    $("soloKillerField").hidden=id!==0;
+  function showPage(page){
+    modePage=page;lobby.dataset.screen=page;
+    const home=page==="home",setup=page==="stage";
+    $("homeNav").hidden=!home;$("roleNav").hidden=page!=="roles";$("kitNav").hidden=!setup;
+    $("stageBack").hidden=home;$("stageTrail").hidden=home;
+    $("deploy").hidden=!setup;$("online").hidden=!setup||!playingOnline;
+    $("soloPlay").hidden=true;
+    $("stageTrail").textContent=(playingOnline?"Лобби":"Игра с ботами")+(setup?(soloId?"   /   Выживший":"   /   Убийца"):"   /   Выбор роли");
+    $("stageBack").textContent=network?"← Выйти из комнаты":"← Назад";
+    stageYaw=-.23;stageSignature="";refreshStage();
   }
-  $("crew").onclick=()=>chooseSolo(1);$("hunter").onclick=()=>chooseSolo(0);
+  function stageBack(){
+    if(connecting)return;
+    if(network){leaveRoom(true);return;}
+    showPage(modePage==="stage"?"roles":"home");
+  }
+  function refreshStage(){
+    if(modePage!=="stage")return;
+    const online=playingOnline,host=!soloId,connected=!!network;
+    const needServer=online&&!onlineReady;
+    $("roomCode").parentElement.hidden=needServer||(!connected&&host);
+    $("roomCode").readOnly=connected;
+    $("lobbyOptions").hidden=needServer||(!host&&!connected);
+    $("roomKillerField").hidden=true;
+    $("deploy").disabled=connecting||!renderer;
+    const text=!online?"Начать матч":needServer?"Выбрать сервер":!connected?(host?"Создать лобби":"Войти по коду"):host?"Начать матч":roomReady?"Отменить готовность":"Я готов";
+    $("deploy").querySelector("span").textContent=text;
+    $("deploy").setAttribute("aria-label",text);
+    if(online&&!connected&&!connecting)onlineStatus(needServer?(host?"Выберите «Стать ведущим» или укажите сервер.":"Вставьте приглашение в окне подключения."):(host?"Создайте комнату и отправьте код друзьям.":"Введите код комнаты от ведущего."));
+  }
+  function chooseRole(id){
+    soloId=id;
+    if(playingOnline)$("roomCode").value="";
+    showPage("stage");
+    if(playingOnline&&onlineReady&&id)$("roomCode").focus();
+  }
+  function selectActor(){
+    const killer=soloId===0,control=controllerSelect();
+    const list=killer?Object.entries(E.hunters):heroNames.map((name,i)=>[i,name]);
+    dialog(killer?"Выбор убийцы":"Выбор выжившего",[],[["Назад",closeDialog,false]],"actors");
+    settingsBack=closeDialog;
+    const grid=document.createElement("div");grid.className="actor-options";
+    preparePortrait();
+    for(const [value,name] of list){
+      const b=document.createElement("button");b.className="actor-card";
+      b.setAttribute("aria-pressed",String(killer?control.value===value:profile.hero===value));
+      if(profileRenderer){
+        profileRenderer.portrait(killer?portraitFor(value):value,picture,.08,true);
+        const pic=document.createElement("canvas");pic.width=144;pic.height=181;
+        pic.getContext("2d").drawImage(profileCanvas,0,0,144,181);b.append(pic);
+      }
+      const label=document.createElement("span");label.textContent=name;b.append(label);
+      b.onclick=async()=>{
+        try{
+          if(killer){control.value=value;await changeRoomSettings();}
+          else await saveProfile(E.profile({...profile,hero:value}));
+          stageSignature="";closeDialog();
+        }catch(error){b.title=error.message;onlineStatus(error.message,true);}
+      };
+      grid.append(b);
+    }
+    $("modalText").append(grid);
+  }
+  $("stageBack").onclick=stageBack;
+  $("crew").onclick=()=>chooseRole(1);$("hunter").onclick=()=>chooseRole(0);
+  $("selectActor").onclick=selectActor;
+  $("selectKit").onclick=()=>openBuild(soloId?"survivor":"killer");
+  $("deploy").onclick=async()=>{
+    if(!playingOnline)return startSolo(soloId);
+    if(!onlineReady){
+      if(window.chrome?.webview)window.chrome.webview.postMessage("lan");
+      else onlineStatus("Запустите сервер и откройте его адрес.",true);
+      return;
+    }
+    if(!network)return room(!soloId);
+    if(network.host){$("startRoom").click();return;}
+    $("deploy").disabled=true;
+    try{await api("ready",{code:network.code,token:network.token,ready:!roomReady});}
+    catch(error){onlineStatus(error.message,true);}
+    finally{refreshStage();}
+  };
+  $("roomCode").onkeydown=e=>{if(e.key==="Enter"&&!network&&!connecting)$("deploy").click();};
+  for(const [id,icon] of Object.entries({crew:"crew",hunter:"thing",selectActor:"profile",selectKit:"build",deploy:"bots"}))$(id).prepend(UI.icon(icon));
   for(const [id,icon,label,short] of [
     ["scoreButton","online","Состав матча","Tab"],["menuButton","menu","Меню матча","Esc"],
     ["soloBuild","build","Билд",""],["roomBuild","build","Изменить билд",""],
-    ["crew","crew","Выживший",""],["hunter","thing","Контроллер",""],
     ["leaveRoom","gate","Покинуть комнату",""],["createRoom","online","Создать за контроллера","Создать"],
     ["joinRoom","gate","Войти по коду","Войти"],["startRoom","bots","Начать матч","Играть"],
     ["soloStart","bots","Начать матч","Играть"]
@@ -1291,17 +1374,9 @@
     $("desktopLan").hidden=false;
     $("desktopLan").onclick=()=>window.chrome.webview.postMessage("lan");
   }
-  function panels(solo,online){
-    $("soloPlay").hidden=!solo;$("online").hidden=!online;
-    $("botMenu").setAttribute("aria-expanded",String(solo));
-    $("onlineToggle").setAttribute("aria-expanded",String(online));
-  }
-  $("botMenu").onclick=()=>panels($("soloPlay").hidden,false);
-  $("onlineToggle").onclick=()=>{
-    if(onlineReady)panels(false,$("online").hidden);
-    else if(window.chrome?.webview)window.chrome.webview.postMessage("lan");
-    else{panels(false,true);onlineStatus("Откройте лобби в настольной игре.");}
-  };
+  $("botMenu").onclick=()=>{playingOnline=false;showPage("roles");};
+  $("onlineToggle").onclick=()=>{playingOnline=true;showPage("roles");};
+  showPage("home");
   $("inviteCopy").onclick=()=>{
     const text=$("inviteText");text.focus();text.select();
     try{if(document.execCommand("copy"))onlineStatus("Приглашение скопировано.");}
@@ -1312,19 +1387,19 @@
   $("leaveRoom").onclick=()=>leaveRoom(true);
   $("startRoom").onclick=async()=>{
     if(!network)return;
-    $("startRoom").disabled=true;
+    $("startRoom").disabled=true;$("deploy").disabled=true;
     try{await api("start",{code:network.code,token:network.token,settings:chosenLobby()});}
     catch(error){onlineStatus(error.message,true);}
-    finally{$("startRoom").disabled=false;}
+    finally{$("startRoom").disabled=false;refreshStage();}
   };
   if(location.protocol==="http:"||location.protocol==="https:"){
     fetch("/api/status").then(r=>r.ok?r.json():null).then(data=>{
       if(data?.game!=="willows-whisper")return;
       onlineReady=true;
       const query=new URLSearchParams(location.search),invite=query.get("room");
-      if(query.get("host")==="1")panels(false,true);
+      if(query.get("host")==="1"){playingOnline=true;chooseRole(0);}else refreshStage();
       if(/^[A-F0-9]{6}$/.test(invite??"")){
-        $("roomCode").value=invite;panels(false,true);room(false);
+        playingOnline=true;chooseRole(1);$("roomCode").value=invite;room(false);
       }
     }).catch(()=>{});
   }

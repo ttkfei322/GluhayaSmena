@@ -18,5 +18,7 @@ for(const folder of ["Data","Server"]){
   deploy(folder,"willows-whisper.html",page);
 }
 for(const name of ["engine.js","terrain.js"])deploy("Server",name,first(name));
-const theme=path.join(__dirname,"..","Server","prince-chase.wav");
-if(fs.existsSync(theme))deploy("Data","prince-chase.wav",fs.readFileSync(theme));
+for(const name of ["prince","thing","prototype","mother"]){
+  const filename=name+"-chase.wav";
+  deploy("Data",filename,fs.readFileSync(path.join(__dirname,"..","Server",filename)));
+}
