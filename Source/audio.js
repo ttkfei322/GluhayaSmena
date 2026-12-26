@@ -105,6 +105,18 @@
         for(let i=0;i<4;i++)this.voice(pan,now+i*.027,520+i*94,190+i*41,.039,gain*(i%2?.54:.9),"triangle");
       }
     }
+    princeImpact(entry,listener,yaw){
+      const hit=entry.type==="wrath",distance=Math.hypot(entry.x-listener.x,entry.z-listener.z);
+      const volume=Math.max(0,1-distance/(hit?52:12))**1.4;
+      if(!volume)return;
+      const bus=this.spatial(entry,listener,yaw,1.6),t=this.ctx.currentTime;
+      if(hit){
+        this.noise(bus,t,.27,.39*volume,510,1.05,.006);
+        this.voice(bus,t,138,29,.59,.45*volume,"sine",.005);
+        this.noise(bus,t+.055,.94,.33*volume,124,.95,.034);
+      }
+      this.metal(bus,t+.009,hit?184:430,(hit?.31:.13)*volume,hit?1.31:.33);
+    }
     signal(kind){
       // Reuse the game's existing servo and metal impacts on the global effects bus.
       if(kind==="steel")this.metal(this.effectsBus,this.ctx.currentTime,546,.48,2.1);

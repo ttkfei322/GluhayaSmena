@@ -76,6 +76,7 @@
     sample(now,dt,id,command,watching=false){
       const latest=this.frames.at(-1);
       if(!latest)return null;
+      if(latest.time<0)return {...latest,introClock:Math.min(0,latest.time+Math.max(0,now-this.receivedAt))};
       const delay=Math.max(.025,Math.min(.094,this.interval*1.18+this.deviation*1.55));
       const wanted=now-this.offset-delay;
       const elapsed=this.lastSample==null?dt:Math.min(.1,Math.max(0,now-this.lastSample));
@@ -94,7 +95,8 @@
         const old=oldRockets.get(rocket.id);
         return old?{...rocket,x:blend(old.x,rocket.x,ratio),y:blend(old.y,rocket.y,ratio),z:blend(old.z,rocket.z,ratio)}:rocket;
       });
-      const rifts=(latest.rifts??[]).map(q=>({...q,length:Math.max(0,Math.min(q.end,(this.clock-q.at)*E.config.sword.wave))}));
+      const waveTime=id===0&&!watching?latest.time+Math.min(.05,Math.max(0,now-this.receivedAt)):this.clock;
+      const rifts=(latest.rifts??[]).map(q=>({...q,length:Math.max(0,Math.min(q.end,(waveTime-q.at)*E.config.sword.wave))}));
       return {...latest,players,rockets,rifts,renderTime:this.clock,
         effectTime:latest.time+Math.min(.052,Math.max(0,now-this.receivedAt))};
     }
@@ -129,7 +131,7 @@
       const latest=round.players[id],age=Math.max(0,now-this.receivedAt);
       const prior=this.self,step=Math.min(.05,Math.max(.001,dt));
       const special=latest.vault||latest.perkTravel||latest.mother?.flight||latest.mother?.perch||latest.attackMode;
-      const frozen=latest.pickup||round.players[0].pickup?.id===id||round.execution||round.result||age>.20||!["down","up"].includes(latest.status);
+      const frozen=E.bladeLocked(latest)||latest.pickup||round.players[0].pickup?.id===id||round.execution||round.result||age>.20||!["down","up"].includes(latest.status);
       const continuous=sameLocation(prior,latest)&&prior.level===latest.level;
       let actor={...latest,poseTime:round.time+Math.min(.05,age)};
       if(!frozen&&!special){

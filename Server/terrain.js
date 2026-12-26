@@ -327,6 +327,16 @@
     ]);
     const spawn=[{x:3*bayWidth,z:pick([bayDepth,2*bayDepth]),yaw:pick([0,Math.PI])},
       ...corners.map(p=>({...p,x:p.x+number(-.7,.7),z:p.z+number(-.8,.8)}))];
+    // Some isolation cells occupy the exact crossroads used for the hunter.
+    // Search locally without drawing random numbers or moving objectives.
+    const start=spawn[0],hardware=posts.concat(relays);
+    const openStart=p=>clearPad(p)&&hardware.every(q=>Math.hypot(q.x-p.x,q.z-p.z)>=3.1);
+    if(!openStart(start)){
+      findStart:for(let radius=1;radius<=9;radius+=.5)for(let j=0;j<24;j++){
+        const a=Math.PI*j/12,candidate={x:start.x+radius*Math.cos(a),z:start.z+radius*Math.sin(a)};
+        if(openStart(candidate)){Object.assign(start,candidate);break findStart;}
+      }
+    }
     // Place props only on free ground and leave approach space on both sides of vaults.
     const sceneryLimits=[...relays,...posts,...gates,...lamps,...spawn];
     const exterior=(kind,w,d,h,n)=>{

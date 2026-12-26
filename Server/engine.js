@@ -4,7 +4,8 @@
   const mapSource=typeof module==="object"&&module.exports?require("./terrain.js"):root.ShiftTerrain;
   const {width,depth,generate,surface}=mapSource;
   const config=Object.freeze({
-    sword:Object.freeze({speed:25,range:12,height:1.65,throwTime:.18,pull:1.5,pullTime:2,hunt:3.8,grab:.86,half:1.5,wave:35}),
+    introTime:4,
+    sword:Object.freeze({speed:25,range:12,height:1.65,throwTime:.18,pull:1.5,pullTime:2,hunt:2,inspectSpeed:3.8,inspectTime:1.15,returnSpeed:25,grab:.86,snatchTime:2,fallTime:.35,stagger:1,ramp:2,half:1.5,wave:35}),
     width,depth, relayBase:Object.freeze({w:1.85,d:1.6}),survivorSpeed:4, get hunterSpeed(){return this.survivorSpeed*1.15;}, walkSpeed:2.2,
     pulseWindup:.8,pulseWindupSpeed:.80,pulseSpeed:18, pulseDuration:13.2/18, pulseCooldown:10, pulseRange:20, followupWindow:1.5, followupDistance:8, rocketSpeed:60,rocketCooldown:8,abilitySlowTime:1,abilitySlowFactor:.80,
     mother:Object.freeze({speed:4.4,prepareSpeed:3.8,wallRange:15,cooldown:6,wallPrepare:1,wallFlight:.32,dropRange:18,dropPrepare:.30,dropFlight:.50,radius:3,webSpeed:.95,brushSpeed:3.7,webTime:5,eye:.94}),
@@ -144,7 +145,7 @@
   const skyReady=(round,p)=>has(p,'sky')&&!p.perk.used&&!round.powered&&round.relays.filter(r=>r.online).length===config.repairGoal-1;
   const droppingPallet=(round,p)=>p.palletGesture?.until>round.time+1e-8;
   function skillIdle(round,p){
-    return mobile(p)&&!p.pickup&&!beingLifted(round,p)&&!droppingPallet(round,p)&&!p.stun&&!p.vault&&!p.fall&&p.stair==null&&!p.mother?.perch&&!p.mother?.flight&&!p.attackMode&&!p.perkTravel&&p.carry===null&&p.wipeUntil<=round.time;
+    return mobile(p)&&!bladeBusy(p)&&!p.pickup&&!beingLifted(round,p)&&!droppingPallet(round,p)&&!p.stun&&!p.vault&&!p.fall&&p.stair==null&&!p.mother?.perch&&!p.mother?.flight&&!p.attackMode&&!p.perkTravel&&p.carry===null&&p.wipeUntil<=round.time;
   }
   function skillLanding(round,p,yaw,range=12){
     const solid=obstacles(round,floorLevel(p)),terrain=round.terrain;
@@ -360,10 +361,12 @@
       if(p.recovery?.type==="barrelShake"||p.recovery?.type==="clawWipe")speed*=config.abilityHitSpeedFactor;
       else speed=config.survivorSpeed*config.wipeSpeedFactor;
     }
-    else if(p.blade?.mode==="pull")speed=config.sword.hunt;
+    else if(bladeLocked(p))return false;
+    else if(p.blade?.mode==="pull"||p.blade?.mode==="back")speed=config.sword.hunt;
+    else if(p.blade?.mode==="catch")speed=config.sword.inspectSpeed;
     else if(p.blade&&(p.blade.aim||p.blade.rest>time)){
       const s=p.blade;
-      speed*=s.aim?(s.count===4?.5:.85):s.wrath?1-.25*Math.min(2,s.rest-time):.85;
+      speed*=s.aim?(s.count===4?.5:.85):s.wrath?clamp(1-(s.rest-time)/config.sword.ramp,0,1):.85;
     }
     else if(!p.id&&p.pulseCharge>0)speed=hunterSpeed(p.killer)*config.pulseWindupSpeed;
     else if(!p.id&&p.abilitySlowUntil>time)speed=hunterSpeed(p.killer)*config.abilitySlowFactor;
@@ -387,7 +390,7 @@
     return move(p,dx*speed*dt,dz*speed*dt,solid,round.terrain,round);
   }
   function predictPosition(round,p,input,dt){
-    if(boundVictim(round,p)&&round.players[0].blade.mode==='pull')return p;
+    if(bladeLocked(p)||boundVictim(round,p)&&round.players[0].blade.mode==="pull")return p;
     if(dt<=0||p.pickup||beingLifted(round,p)||round.execution||p.executionCharge>0||droppingPallet(round,p)||p.item?.mode&&p.item.mode!=="flashlight"&&input.itemHeld||p.perkTravel||p.mother?.flight||p.mother?.perch||input.use||p.stun>0||p.vault||p.fall>0||p.attackMode||!["up","down"].includes(p.status))return p;
     const projected={blade:p.blade,x:p.x,z:p.z,id:p.id,killer:p.killer,carry:p.carry,status:p.status,level:p.level,elevation:p.elevation,
       stair:p.stair,fall:p.fall,upgrade:p.upgrade,skills:p.skills,perk:p.perk,webbed:p.webbed,mother:p.mother,boostUntil:p.boostUntil,wipeUntil:p.wipeUntil,recovery:p.recovery,abilitySlowUntil:p.abilitySlowUntil,pulseCharge:p.pulseCharge,cooldown:p.cooldown};
@@ -423,6 +426,7 @@
   }
   function context(round,p,solid=obstacles(round,floorLevel(p))){
     const {posts,pallets,relays,gates,windows}=round.terrain;
+    if(bladeBusy(p))return null;
     if(p.pickup)return {type:"carry",i:p.pickup.id,label:"Подъём",hold:config.pickupTime};
     if(round.hatch?.open&&p.carry==null&&(mobile(p)||p.status==="down")&&!beingLifted(round,p)&&
       !p.fall&&!p.stun&&!p.vault&&!p.perkTravel&&!p.attackMode&&!droppingPallet(round,p)&&!p.mother?.perch&&!p.mother?.flight&&
@@ -518,6 +522,10 @@
     const recovery=contact?config.wipeTime:type==="lunge"?config.strikeCooldown:.32;
     if(contact)hunter.wipeUntil=round.time+recovery;
     hunter.recovery={type:contact?"wipe":type,ended:round.time,duration:recovery};
+    if(hunter.blade&&type==="lunge"){
+      hunter.recovery.swingAge=config.lungeTime-hunter.attackTime;
+      hunter.recovery.swingStop=hunter.cutAt||config.lungeTime;
+    }
     hunter.cooldown=recovery;
     if(type!=="lunge"){
       if(!contact&&!cancel&&hunter.pulseStep<pulseLimit(hunter))hunter.followupUntil=round.time+config.followupWindow;
@@ -837,7 +845,7 @@
   function updateFlashlight(round,p,dt){
     const item=p.item,hunter=round.players[0],amount=Math.min(dt,item.charge*items.flashlight.duration);
     const {aimed}=flashlightBeam(round,p);
-    item.focus=aimed&&hunter.blindUntil<=round.time?item.focus+amount:0;
+    item.focus=aimed&&!hunter.blade?.snatch&&hunter.blindUntil<=round.time?item.focus+amount:0;
     if(item.focus>=1-1e-8){
       hunter.blindUntil=round.time+2;flashRescue(round,hunter);item.focus=0;event(round,"blind",{a:p.id});
     }
@@ -1832,13 +1840,45 @@
     }
     return {points,kind:hit?.kind};
   }
+  function bladeLocked(p){
+    const s=p.blade;
+    return !!s&&(!!s.snatch||s.mode==="slam"||s.mode==="landed");
+  }
+  function bladeBusy(p){
+    const s=p.blade;
+    return !!s&&(bladeLocked(p)||s.mode==="pull"||s.mode==="back"||s.mode==="catch"||s.mode==="wind");
+  }
+  // The returning sword is tracked by its grip. Both renderers use this exact hand socket.
+  const catchGrip=Object.freeze([.325,1.52,.83]);
+  function returnTarget(r,h){
+    const [x,y,z]=catchGrip,c=Math.cos(h.yaw),s=Math.sin(h.yaw);
+    return {x:h.x+x*c+z*s,y:floorY(r.terrain,h)+y,z:h.z+z*c-x*s};
+  }
+  function startReturn(r,h){
+    const s=h.blade,goal=returnTarget(r,h);
+    const floor=s.mode==="land"&&s.impact==="ground";
+    const axis=floor?[s.vx*.008,-1,s.vz*.008]:[s.vx,s.mode==="land"?s.vy:-3,s.vz];
+    const length=Math.hypot(...axis)||1;
+    s.returnAxis=axis.map(v=>v/length);
+    const inset=s.mode==="land"?2.21-2.67*.4:1.32;
+    s.x-=s.returnAxis[0]*inset;s.y-=s.returnAxis[1]*inset;s.z-=s.returnAxis[2]*inset;
+    s.mode="back";s.target=null;s.returnAt=r.time;
+    s.returnDistance=Math.hypot(goal.x-s.x,goal.y-s.y,goal.z-s.z);
+  }
+  function endPrinceLocks(r,h){
+    const s=h.blade,t=r.time,c=config.sword;
+    if(s.snatch&&(h.carry!==s.snatch.id||t-s.snatch.at>=c.snatchTime-1e-8))s.snatch=null;
+    if(s.mode==="catch"&&t-s.caught>=c.inspectTime-1e-8)s.mode="hand";
+    if(s.mode==="landed"&&t-s.impactAt>=c.stagger-1e-8)s.mode="hand";
+    if(h.recovery&&t-h.recovery.ended>=h.recovery.duration-1e-8)h.recovery=null;
+  }
   function seize(r,h,v){
     const s=h.blade;
     if(h.stun||h.blindUntil>r.time||h.pickup||h.carry!==null||h.fall||h.vault||h.perkTravel||
        dist(h,v)>config.sword.grab||!sameLevel(h,v)||Math.abs(floorY(r.terrain,h)-floorY(r.terrain,v))>.64||
        blockedAttack(h,v,obstacles(r,floorLevel(h))))return false;
-    s.snatch={id:v.id,at:r.time,x:v.x,y:floorY(r.terrain,v),z:v.z,down:v.status==="down"};
-    Object.assign(s,{mode:"hand",target:null,caught:r.time});
+    s.snatch={id:v.id,at:r.time,x:v.x,y:floorY(r.terrain,v),z:v.z,down:v.status==="down",yaw:h.yaw,victimYaw:v.yaw};
+    Object.assign(s,{mode:"hand",target:null});
     Object.assign(h,{carry:v.id,action:"",amount:0,executionTarget:null,executionCharge:0});
     Object.assign(v,{status:"carried",hp:0,action:"",amount:0,aid:0,stair:null,fall:0,boostUntil:0,
       struggle:0,gesture:null,crouch:0,running:false,webBrushing:false,webClear:0,gaitBlend:0});
@@ -1851,6 +1891,7 @@
     const call=input.recallPress>(s.recallPress??0)||input.crouch&&!s.ctrl||h.bot;
     s.recallPress=Math.max(s.recallPress??0,input.recallPress??0);
     s.ctrl=!!input.crouch;
+    if(bladeLocked(h)||s.mode==="catch"||s.mode==="back"||s.mode==="pull")return;
     if(s.mode==="wind"){
       if(h.stun||h.carry!==null||h.pickup||h.vault||h.perkTravel){
         s.mode="hand";s.aim=0;s.queued=false;h.chargeMode="";
@@ -1861,7 +1902,9 @@
       return;
     }
     if(free&&call&&t+1e-7>=s.ready&&["land","stuck"].includes(s.mode)){
-      s.mode=s.target?"pull":"back";s.called=t;
+      if(s.target)s.mode="pull";
+      else startReturn(r,h);
+      s.called=t;
       event(r,"recall");
     }
     const rage=s.count===4;
@@ -1871,9 +1914,8 @@
       if(rage)s.lift=princeLift(r,h)*s.aim;
       if(s.queued&&s.aim>.9999){
         if(rage){
-          Object.assign(s,{cast:t,wrath:true,rest:t+2,count:0});
-          r.rifts.push({...riftAxis(r,h),at:t,length:0,hits:0});
-          event(r,"wrath");
+          Object.assign(s,{mode:"slam",cast:t,wrath:true,count:0,fromLift:s.lift,
+            axis:riftAxis(r,h),impactAt:t+config.sword.fallTime,rest:t+config.sword.fallTime+config.sword.stagger+config.sword.ramp});
         }else{
           Object.assign(s,{mode:"wind",windAt:t,queued:false,aim:1});
           return;
@@ -1885,8 +1927,15 @@
   function advancePrince(r,dt){
     const h=r.players[0],s=h.blade,t=r.time;
     if(!s)return;
-    if(s.snatch&&(h.carry!==s.snatch.id||t-s.snatch.at>1))s.snatch=null;
-    if(!s.aim&&!(s.wrath&&t-s.cast<.23))s.lift=Math.max(0,s.lift-dt*9);
+    if(s.mode==="slam"){
+      const u=clamp((t-s.cast)/config.sword.fallTime,0,1);
+      s.lift=s.fromLift*(1-u*u);
+      if(t>=s.impactAt-1e-8){
+        s.mode="landed";s.lift=0;
+        r.rifts.push({...s.axis,at:s.impactAt,length:0,hits:0});
+        event(r,"wrath",{x:h.x,z:h.z});
+      }
+    }else if(!s.aim)s.lift=Math.max(0,s.lift-dt*9);
     if(s.lift>0)s.lift=Math.min(s.lift,princeLift(r,h));
     if(s.mode==="fly"){
       const hit=swordStep(r,s,dt);
@@ -1900,7 +1949,7 @@
     const v=r.players[s.target];
     if(v){
       if(!["up","down"].includes(v.status)||beingLifted(r,v)){
-        s.target=null;s.mode=s.mode==="pull"?"back":"land";
+        if(s.mode==="pull")startReturn(r,h);else{s.target=null;s.mode="land";}
       }else{
         if(s.mode==="pull"){
           const d=dist(v,h),step=Math.min(config.sword.pull*clamp(config.sword.pullTime-(t-s.called),0,dt),Math.max(0,d-.72))/Math.max(.01,d);
@@ -1909,20 +1958,24 @@
             updateElevation(r,v,0);
             if(!v.fall)seize(r,h,v);
           }
-          if(s.mode==="pull"&&t-s.called>=config.sword.pullTime-1e-7){s.mode="back";s.target=null;}
+
         }
-        s.x=v.x;s.z=v.z;s.y=floorY(r.terrain,v)+(v.status==="down"?.26:1.04-.4*v.crouch);
+        s.x=v.x;s.z=v.z;s.y=floorY(r.terrain,v)+(v.status==="down"?.26:1.07-.4*v.crouch);
+        if(s.mode==="pull"&&t-s.called>=config.sword.pullTime-1e-7)startReturn(r,h);
       }
     }
     if(s.mode==="back"){
-      const dx=h.x+.33*Math.cos(h.yaw)-s.x,dz=h.z-.33*Math.sin(h.yaw)-s.z,dy=floorY(r.terrain,h)+1.49-s.y;
-      const k=Math.min(1,25*dt/Math.max(.001,Math.hypot(dx,dy,dz)));
+      const goal=returnTarget(r,h),dx=goal.x-s.x,dy=goal.y-s.y,dz=goal.z-s.z;
+      const k=Math.min(1,config.sword.returnSpeed*dt/Math.max(.001,Math.hypot(dx,dy,dz)));
       s.x+=k*dx;s.z+=k*dz;s.y+=k*dy;
-      if(k===1){s.mode="hand";s.caught=t;s.target=null;}
+      if(k===1){
+        s.mode="catch";s.caught=t;s.target=null;
+        event(r,"catchBlade",{x:h.x,z:h.z});
+      }
     }
     for(const a of r.rifts){
       if(a.length>=a.end)continue;
-      const last=a.length;a.length=Math.min(a.end,last+config.sword.wave*dt);
+      const last=a.length;a.length=Math.min(a.end,last+config.sword.wave*clamp(t-a.at,0,dt));
       for(const v of r.players.slice(1)){
         if(!mobile(v)||immune(r,v)||a.hits&(1<<v.id))continue;
         const x=v.x-a.x,z=v.z-a.z,u=x*a.dx+z*a.dz;
@@ -1953,8 +2006,19 @@
     round.chaseTarget=null;
     return true;
   }
+  // Negative match time is reserved for presentation. Timers, bots and perks start at zero.
+  function beginMatch(...args){
+    const r=api.create(...args);
+    r.time=-config.introTime;
+    return r;
+  }
   function step(round,dt){
     if(round.result)return;
+    if(round.time<0){
+      round.time+=dt;
+      if(round.time< -1e-8)return;
+      round.time=0;return;
+    }
     round.time+=dt;
     if(round.execution){
       const ended=round.execution.at+config.executionDuration;
@@ -1972,6 +2036,7 @@
     if(round.webAreas.length)round.webAreas=round.webAreas.filter(area=>area.until>round.time);
     if(round.webThreads.length)round.webThreads=round.webThreads.filter(thread=>round.time-thread[5]<20);
     const startX=hunter.x,startZ=hunter.z;
+    if(hunter.blade)endPrinceLocks(round,hunter);
     if(hunter.followupUntil&&round.time>=hunter.followupUntil)finishPulseSeries(round,hunter,false,hunter.followupUntil);
     // Resolve the survivor's dodge before the controller or any projectile can hit this tick.
     for(const p of survivors){
@@ -2028,7 +2093,7 @@
       const aim=p.blade?(input.aim&&p.blade.mode==="hand"?"blade":""):p.killer==="prototype"&&input.breachAim?"breach":input.aim?(p.killer==="prototype"?"rocket":"dash"):"";
       if(!p.blade&&!p.mother&&(!aim||aim!==p.chargeMode||released||p.stun>0||p.vault||p.carry!==null)){p.pulseCharge=0;p.chargeMode="";}
       if(p.gaitBlend<=.001)p.gaitMode="idle";
-      if(p.status==="carried"){updateWeb(round,p,input,dt,true);struggle(round,p,hunter,dt,solid,p.bot||input.use);continue;}
+      if(p.status==="carried"){updateWeb(round,p,input,dt,true);if(!hunter.blade?.snatch)struggle(round,p,hunter,dt,solid,p.bot||input.use);continue;}
       if(!live(p)||p.status==="held"){updateWeb(round,p,input,dt,true);continue;}
       if(!p.id&&p.pickup){liftTick(round,p);continue;}
       if(!p.id)p.yaw=input.yaw;
@@ -2042,7 +2107,13 @@
         if(ready&&release&&(p.perk.aiming||press))startSkill(round,p,'sky',input.yaw);
         p.perk.aiming=ready&&input.skillHeld&&!p.perkTravel;
       }
-      if(p.blade)princeInput(round,p,input,confirm,released,dt);
+      if(p.blade){
+        princeInput(round,p,input,confirm,released,dt);
+        if(bladeLocked(p)){
+          p.yaw=p.blade.snatch?.yaw??Math.atan2(p.blade.axis.dx,p.blade.axis.dz);
+          p.gaitBlend=0;p.perk.aiming=false;p.amount=0;p.action="";continue;
+        }
+      }
       if(boundVictim(round,p)&&hunter.blade.mode==="pull"&&!p.vault&&!p.perkTravel){
         p.action="";p.amount=0;p.running=false;p.gesture=null;continue;
       }
@@ -2094,7 +2165,7 @@
         if(p.attackTime>0){p.action="";p.amount=0;advanceAttack(round,p,dt,solid);solid=obstacles(round);continue;}
       }
       const selectedItem=input.itemHeld?itemContext(round,p,solid):null;
-      const normalAction=input.use&&!p.blade?.lift&&!p.blade?.aim&&p.blade?.mode!=="pull"?(p.botAction??context(round,p,solid)):null;
+      const normalAction=input.use&&!bladeBusy(p)&&!p.blade?.lift&&!p.blade?.aim&&p.blade?.mode!=="pull"?(p.botAction??context(round,p,solid)):null;
       const itemWork=selectedItem&&selectedItem.type!=="flashlight"?selectedItem:null;
       const action=itemWork??normalAction;
       if(p.item){
@@ -2199,7 +2270,7 @@
       relays:round.relays,pallets:round.pallets,palletDrops:round.palletDrops,gates:round.gates,hatch:round.hatch,powered:round.powered,
       windowLocks:round.windowLocks,killerWindow:round.killerWindow,trails:round.trails,chaseTarget:round.chaseTarget,remaining:round.remaining,result:round.result,events:round.events.filter(item=>round.time-item.time<=config.alertLife+.25)};
   }
-  const api={config,swordPath,riftAxis,terrorRadius,boundVictim,inRift,heartbeatStrength,names,hunters,upgrades,upgradeInfo,pulseLimit,dashLength,webZoneAt,onWebThread,items,itemContext,flashlightBeam,cameraClearance,survivorViewTarget,motherTarget,auraOccluded,visibilityVolumes,bloodRushActive,lastRushActive,innerFearActive,heroesFor,skills,has,relayBlocked,windowLockUntil,fearActive,skyReady,skillLanding,skillLift,combatAidTarget,combatAidRoute,generate,surface,floorY,deckOpenings,breachPreview,breachPreviews,profile,lobbySettings,droppingPallet,executionTarget,hunterName,hunterSpeed,wallFragments,create,step,input,view,context,predictPosition,dist,obstacles,clearAt,line,attackShape};
+  const api={config,beginMatch,bladeLocked,bladeBusy,catchGrip,returnTarget,swordPath,riftAxis,terrorRadius,boundVictim,inRift,heartbeatStrength,names,hunters,upgrades,upgradeInfo,pulseLimit,dashLength,webZoneAt,onWebThread,items,itemContext,flashlightBeam,cameraClearance,survivorViewTarget,motherTarget,auraOccluded,visibilityVolumes,bloodRushActive,lastRushActive,innerFearActive,heroesFor,skills,has,relayBlocked,windowLockUntil,fearActive,skyReady,skillLanding,skillLift,combatAidTarget,combatAidRoute,generate,surface,floorY,deckOpenings,breachPreview,breachPreviews,profile,lobbySettings,droppingPallet,executionTarget,hunterName,hunterSpeed,wallFragments,create,step,input,view,context,predictPosition,dist,obstacles,clearAt,line,attackShape};
   if(typeof module==="object"&&module.exports)module.exports=api;
   else root.ShiftEngine=api;
 })(globalThis);

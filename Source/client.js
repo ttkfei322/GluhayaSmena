@@ -32,8 +32,8 @@
   const maps={house:"Дом на отшибе",west:"Сухой Ручей",station:"Насосная станция"};
   const powers={prince:{title:"Проклятый меч",lines:[
       "Скорость 4,6 м/с. Радиус террора 40 м. Зажмите ПКМ и нажмите ЛКМ для броска. Дуга показывает полёт меча со скоростью 25 м/с. При ровном прицеле дальность 12 м. Во время прицеливания и секунду после броска скорость ниже на 15%.",
-      "Без меча нельзя атаковать. Через 4 с нажмите клавишу приседания (по умолчанию Ctrl). Руки тянут цель 2 с со скоростью 1,5 м/с. Вы движетесь со скоростью 3,8 м/с и в упор сразу подхватываете цель. Меч возвращается со скоростью 25 м/с. Вы видите ауру носителя.",
-      "Гнев тьмы. После четырёх попаданий броском ПКМ поднимает Принца на 4 м или до потолка. ЛКМ выпускает раскол шириной 3 м со скоростью 35 м/с. Фронт сбивает с ног сквозь стены и этажи. След раскрывает ауры до конца матча."
+      "Без меча нельзя атаковать. Через 4 с нажмите клавишу приседания (по умолчанию Ctrl). Руки тянут цель 2 с со скоростью 1,5 м/с. При отзыве вы идёте со скоростью 2 м/с. В упор вы поднимаете цель за 2 с с защитой от ослепления. Меч возвращается со скоростью 25 м/с. При осмотре скорость ходьбы 3,8 м/с. Вы видите ауру носителя.",
+      "Гнев тьмы. После четырёх попаданий броском ПКМ поднимает Принца на 4 м или до потолка. ЛКМ обрушивает меч на землю. При ударе возникает раскол шириной 3 м со скоростью 35 м/с. Вы неподвижны 1 с, затем разгоняетесь 2 с. Фронт сбивает с ног сквозь стены и этажи. След раскрывает ауры до конца матча."
     ]},thing:{title:"Импульс",lines:["Нечто рывком преодолевает до 13,2 м. Если первый рывок прошёл без попадания, в течение 1,5 с можно подготовить второй рывок на 8 м.","На пути импульса Нечто перескакивает через окно или ломает сброшенную паллету. Попадание завершает серию. Перезарядка 10 с."]},
     prototype:{title:"Ракетница",lines:["Прототип за 0,8 с поднимает ракетницу. Снаряд летит со скоростью 60 м/с и ранит цель. Откат 8 с. При попадании по выжившему Прототип 1,8 с встряхивает ствол и движется на 60% медленнее.","Каждая отправка в изолятор даёт пробивной заряд. Он проделывает проход во внутренней стене или перекрытии. Пол под реле укреплён."]},
     mother:{title:"Паучий прыжок",lines:["Мать цепляется за стену в пределах 15 м. Удерживайте подготовку 1 секунду и подтвердите прыжок. При подготовке скорость 3,8 м/с.","На стене Мать остаётся на месте. Наведитесь на землю в радиусе 18 м, подготовьте спрыгивание за 0,3 с и подтвердите. Полёт длится 0,5 с. Выжившие видят зону приземления. В радиусе 3 м Мать ранит и опутывает паутиной. Откат 6 с. Если прыжок нанёс урон, Мать 1,8 с протирает клешни и движется на 60% медленнее.","Паутина замедляет на 5% и выдаёт тихим стрекотом. Выживший может снять её, удерживая кнопку атаки 5 секунд. При этом скорость составляет 3,7 м/с. Взаимодействия сбрасывают прогресс."]}};
@@ -525,7 +525,7 @@
     look.yaw=round.players[id].cameraYaw??round.players[id].yaw;look.pitch=id?-.19:round.players[0].blade?0:-.02;noticeUntil=0;
     clearInput();hud.hidden=false;lobby.hidden=true;modal.hidden=true;
     executionSeen=null;if(soundscape)soundscape.executionCue=null;$("executionOverlay").hidden=true;
-    message(round.map==="house"?"Дом на отшибе":round.map==="west"?"Сухой Ручей":"Насосная станция · Центральный склад",performance.now()/1000);
+    message(round.map==="house"?"Дом на отшибе":round.map==="west"?"Сухой Ручей":"Насосная станция · Центральный склад",performance.now()/1000+Math.max(0,-round.time));
     buildStageRole=null;if(lock)captureMouse();
   }
   function startSolo(id){
@@ -533,7 +533,7 @@
     if(network)leaveRoom(false);
     const choices=Object.keys(E.hunters);
     const killer=id?choices[Math.floor(Math.random()*choices.length)]:$("soloKiller").value;
-    begin(id,E.create([id],undefined,undefined,{[id]:profile},killer),true,true);
+    begin(id,E.beginMatch([id],undefined,undefined,{[id]:profile},killer),true,true);
   }
   function canIdentifyKiller(){return playerId===0||simulation.killerRevealed===true;}
   function pauseMatch(){
@@ -650,7 +650,7 @@
     const t=Math.max(0,Math.ceil(value));return Math.floor(t/60)+":"+String(t%60).padStart(2,"0");
   }
   function input(){
-    const active=!paused&&modal.hidden&&!simulation.execution;
+    const active=!paused&&modal.hidden&&!simulation.execution&&simulation.time>=0;
     const has=action=>active&&held(action);
     return E.input({yaw:look.yaw,pitch:look.pitch,move:Number(has("forward"))-Number(has("back")),
       strafe:Number(has("right"))-Number(has("left")),use:has("use"),walk:has("walk"),crouch:has("crouch"),recallPress,gesture,gestureSeq,
@@ -695,6 +695,8 @@
         dispatch(entry.type,names[entry.type],t);
         if(sound&&!paused&&!document.hidden&&audio?.state==="running")soundscape.signal(entry.type);
       }else if(names[entry.type]&&!alertNames[entry.type]&&entry.type!=="hold")message(names[entry.type],t);
+      if((entry.type==="wrath"||entry.type==="catchBlade")&&sound&&!paused&&audio?.state==="running")
+        soundscape.princeImpact(entry,round.players[watching??player.id],watching===null?look.yaw:round.players[watching].yaw);
       if(entry.type==="power"){playTone(315,.36,.1,"triangle");playTone(474,.62,.06);}
       if(alertNames[entry.type]&&sound&&!paused&&!document.hidden&&audio?.state==="running")soundscape.alert(entry,round.players[watching??player.id],watching===null?look.yaw:round.players[watching].yaw);
       if(entry.type==="hit"&&entry.a===player.id)playTone(78,.21,.18,"triangle");
@@ -814,7 +816,7 @@
     }else if(player.blade){
       const b=player.blade,remaining=Math.max(0,b.ready-round.time),rage=b.count===4;
       title=rage?"Гнев тьмы":"Проклятый меч";
-      info=b.mode==="wind"?"Бросок":b.mode==="pull"?"Притяжение":b.mode==="back"?"Возвращение":b.mode!=="hand"?
+      info=b.snatch?"Захват":b.mode==="slam"?"Удар о землю":b.mode==="landed"?"Оглушение":b.mode==="catch"?"Осмотр меча":b.mode==="wind"?"Бросок":b.mode==="pull"?"Притяжение":b.mode==="back"?"Возвращение":b.mode!=="hand"?
         (remaining>0?"Возврат · "+remaining.toFixed(1)+" с":labelKey("crouch")+" · вернуть"):
         player.carry!==null?"К изолятору":b.aim?labelKey("strike")+(rage?" · раскол":" · бросок"):
         b.rest>round.time?"Восстановление":labelKey("aim")+(rage?" · Гнев тьмы":" · меч");
@@ -1173,7 +1175,8 @@
       }else{
         const player=simulation.players[playerId];
         if(!wheel.hidden&&(player.status!=="up"||paused||!modal.hidden||simulation.execution||simulation.result))closeWheel();
-        if(!paused&&modal.hidden&&!simulation.execution){
+        if(E.bladeLocked(player))look.yaw=player.yaw;
+        if(!paused&&modal.hidden&&!simulation.execution&&simulation.time>=0&&!E.bladeLocked(player)){
           const limit=player.mother?1.45:.49;
           if(held("cameraLeft"))look.yaw-=dt*1.8;
           if(held("cameraRight"))look.yaw+=dt*1.8;
@@ -1182,7 +1185,7 @@
         }
         const command=input();
         if(local&&(!paused||simulation.execution&&!simulation.result)){
-          player.input=command;E.step(simulation,simulation.execution?Math.min(elapsed,.25):dt);
+          player.input=command;E.step(simulation,simulation.execution||simulation.time<0?Math.min(elapsed,.25):dt);
         }else if(!local)sendInput(performance.now()/1000,command);
         if(player.cellDeath&&deathStart===null&&watching===null){
           deathStart=t;settingsBack=null;bindTarget=null;modal.hidden=true;paused=false;
@@ -1199,11 +1202,12 @@
         if(watching!==null&&watching!==0&&["escaped","out"].includes(simulation.players[watching].status))selectWatcher();
         const sampled=local?simulation:network?.motion.sample(performance.now()/1000,dt,playerId,command,watching!==null)??simulation;
         const scene=dying?{...sampled,deathView:{id:playerId,age}}:sampled;
+        const opening=scene.time<0;
         const filming=Boolean(scene.execution&&!scene.result),letterbox=$("executionOverlay");
         if(filming&&executionSeen!==scene.execution.at){
           executionSeen=scene.execution.at;settingsBack=null;bindTarget=null;modal.hidden=true;paused=false;releaseMouse();
         }
-        letterbox.hidden=!filming;hud.hidden=filming||dying;
+        letterbox.hidden=!(filming||opening);hud.hidden=filming||dying||opening;
         if(filming){
           const elapsed=scene.time-scene.execution.at;
           if(!local&&network?.motion)scene.presentationTime=scene.time+Math.min(.05,Math.max(0,t-network.motion.receivedAt));
@@ -1222,21 +1226,21 @@
           scaleChecked=t;
         }
         const breach=renderer.render(scene,renderActor,renderLook,t,playerId,showShapes,picture,drawScale);
-        updatePulse(simulation,player,t,audible);
+        if(!opening)updatePulse(simulation,player,t,audible);
         const flash=$("flashlightAim"),point=watching===null&&!paused?renderer.flashlightPoint():null;
         flash.hidden=!point;
         if(point){flash.style.setProperty("--focus",Math.min(100,(player.item?.focus??0)*100)+"%");flash.style.left=point[0]+"px";flash.style.top=point[1]+"px";flash.classList.toggle("focused",player.item?.focus>.20);}
-        $("blindEffect").hidden=filming||player.id!==0||!(player.blindUntil>simulation.time);
+        $("blindEffect").hidden=opening||filming||player.id!==0||!(player.blindUntil>simulation.time);
         const hint=$("breachHint");
         hint.hidden=!breach||paused;
         if(breach&&hint.dataset.state!==breach){
           hint.dataset.state=breach;
           hint.textContent={open:"Поверхность можно пробить",blocked:"Эту поверхность пробить нельзя",relay:"Перекрытие под реле укреплено",motherWall:"Стена в пределах прыжка",motherDrop:"Зона приземления",motherAim:"Наведитесь на доступную поверхность",incomingDrop:"Опасная зона",none:"Наведитесь на стену или перекрытие"}[breach];
         }
-        if(audible&&!filming&&!paused&&watching===null&&!simulation.result)soundscape.update(scene,focus,look.yaw);
+        if(audible&&!filming&&!opening&&!paused&&watching===null&&!simulation.result)soundscape.update(scene,focus,look.yaw);
         else soundscape?.stopWorld();
-        if(!filming&&t-lastMarkers>.035){renderMarkers(scene,focus);lastMarkers=t;}
-        if(!filming&&t-lastHud>.07){drawHud(simulation,player,t);lastHud=t;}
+        if(!filming&&!opening&&t-lastMarkers>.035){renderMarkers(scene,focus);lastMarkers=t;}
+        if(!filming&&!opening&&t-lastHud>.07){drawHud(simulation,player,t);lastHud=t;}
         if(simulation.result&&!dying&&!resultShown)endGame();
       }
     }
@@ -1328,7 +1332,7 @@
     $("crew").title="Нужны клавиатура и мышь";$("hunter").title="Нужны клавиатура и мышь";
   }
   function pressControl(code,event){
-    if(playerId===null||paused||!modal.hidden||simulation.execution||!Object.values(keysFor).includes(code))return;
+    if(playerId===null||paused||!modal.hidden||simulation.execution||simulation.time<0||!Object.values(keysFor).includes(code))return;
     event.preventDefault();
     if(keys.has(code)||event.repeat)return;
     keys.add(code);
@@ -1389,7 +1393,7 @@
   addEventListener("mouseup",event=>{releaseControl("Mouse"+event.button);if(event.button===2)drag=false;});
   addEventListener("mousemove",event=>{
     if(!wheel.hidden){steerWheel(event.movementX,event.movementY);return;}
-    if(playerId===null||paused||simulation.execution||!(drag||document.pointerLockElement===canvas))return;
+    if(playerId===null||paused||simulation.execution||simulation.time<0||E.bladeLocked(simulation.players[playerId])||!(drag||document.pointerLockElement===canvas))return;
     look.yaw=(look.yaw+event.movementX*.00235*sensitivity)%(Math.PI*2);
     const mother=simulation.players[playerId]?.mother;
     look.pitch=Math.max(mother?-1.45:-.49,Math.min(mother?1.45:.50,look.pitch-event.movementY*.0019*sensitivity));

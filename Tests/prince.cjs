@@ -22,7 +22,7 @@ for(const hz of [30,60,120]){
  tick(r,1,{crouch:true},hz);A.equal(b.mode,"land");
  tick(r,hz*3,{},hz);tick(r,1,{crouch:true},hz);
  A.equal(b.mode,"back");const {x,y,z}=b;tick(r,1,{},hz);near(Math.hypot(x-b.x,y-b.y,z-b.z),25/hz);
- tick(r,hz,{},hz);A.equal(b.mode,"hand");
+ tick(r,hz,{},hz);A.equal(b.mode,"catch");tick(r,hz,{},hz);A.equal(b.mode,"hand");
  console.log(hz+" Hz: throw, recall, speed OK");
 }
 {
@@ -33,11 +33,11 @@ for(const hz of [30,60,120]){
    A.equal(v.hp,1);A.equal(b.mode,"stuck");A.equal(b.count,i);A(E.boundVictim(r,v));
    tick(r,232);tick(r,1,{crouch:true});
    A.equal(b.mode,"pull");near(v.z,41-1.5/60);
-   tick(r,119);near(v.z,38);tick(r,23);A.equal(b.mode,"hand");
+   tick(r,119);near(v.z,38);tick(r,23);A.equal(b.mode,"catch");tick(r,70);A.equal(b.mode,"hand");
  }
  A.equal(r.events.filter(e=>e.type==="steel").length,1);
  tick(r,33,{aim:true});near(b.lift,4);
- tick(r,1,{aim:true,confirmPress:5});A.equal(b.count,0);A.equal(r.rifts.length,1);
+ tick(r,1,{aim:true,confirmPress:5});A.equal(b.count,0);A.equal(r.rifts.length,0);tick(r,21);A.equal(r.rifts.length,1);
  tick(r,160);near(b.lift,0);A.equal(v.status,"down");
  console.log("4 throws, each pulls 3 m, full charge and descent OK");
 }
@@ -47,7 +47,7 @@ for(const hz of [30,60,120]){
  Object.assign(a,{x:50.5,z:45});Object.assign(b,{x:53.5,z:56,level:1,elevation:3.2});
  Object.assign(c,{x:53.51,z:48});Object.assign(d,{x:50.49,z:48});
  tick(r,60,{aim:true});A(h.blade.lift>0&&h.blade.lift+1.77<3.2);
- tick(r,30,{aim:true,confirmPress:1});near(r.rifts[0].length,17.5);
+ tick(r,52,{aim:true,confirmPress:1});near(r.rifts[0].length,17.5);
  A.equal(a.hp,2);tick(r,31);A.equal(a.hp,0);A.equal(b.hp,0);A.equal(c.hp,2);A.equal(d.hp,2);
  tick(r,1000);c.x=52;tick(r,1);A.equal(c.hp,2);A(E.inRift(E.view(r),c));A(!E.inRift(r,d));
  console.log("3 m width, front 35 m/s, two floors, permanent reveal OK");
@@ -81,6 +81,7 @@ for(const map of ["station","west","house"]){
   const t=E.generate(seed,map);
   if(map==="west")A(t.walls.some(b=>b.kind==="wagon"));
   if(map!=="house"){
+   A(t.posts.concat(t.relays).every(q=>E.dist(q,t.spawn[0])>=3.1));
    const links=t.windows.concat(t.pallets).filter(o=>o.variant==="link");A(links.length>=10);
    for(const o of links)for(const d of [-1.13,1.13])A(E.clearAt(o.x+(o.axis==="x"?d:0),o.z+(o.axis==="z"?d:0),t.walls));
    if(map==="west")A(t.walls.some(b=>b.kind==="cactus"&&Math.max(b.w,b.d)>1.5));
@@ -115,7 +116,7 @@ for (const kind of ["close","down","wall","floor","moving"]){
  if(kind==="floor")Object.assign(v,{level:1,elevation:3.2});
  const z=h.z;
  tick(r,30,{crouch:true,move:kind==="moving"?1:0});
- if(kind==="moving"){near(h.z,z+1.9);near(v.z,z+6-.75)}
+ if(kind==="moving"){near(h.z,z+1);near(v.z,z+6-.75)}
  tick(r,100,{move:kind==="moving"?1:0});
  if(kind==="wall"||kind==="floor"){A.equal(h.carry,null);A.notEqual(v.status,"carried");continue}
  A.equal(h.carry,1);A.equal(v.status,"carried");A.equal(s.mode,"hand");A.equal(s.count,1);A.equal(s.target,null);
@@ -141,3 +142,72 @@ for(const mode of ["expire","third","all"]){
  if(mode==="all")A.equal(r.result.reason,"isolation");else A.equal(v.status,"out");
 }
 console.log("Ballistic preview, timeout, third isolation, final isolation OK");
+
+for(const hz of [30,60,120]){
+ const r=arena(),[h,v]=r.players,s=h.blade;
+ Object.assign(s,{mode:"land",x:52,z:52,y:0,vx:0,vy:-5,vz:25,impact:"ground"});
+ const z=h.z;
+ tick(r,hz/2,{recallPress:1,move:1},hz);near(h.z,z+1);A.equal(s.mode,"back");
+ for(let i=0;i<hz&&s.mode==="back";i++)tick(r,1,{},hz);
+ A.equal(s.mode,"catch");const target=E.returnTarget(r,h);
+ near(s.x,target.x);near(s.y,target.y);near(s.z,target.z);
+ tick(r,hz,{move:1,hit:true},hz);near(h.z,z+4.8);A(!h.attackMode);
+ tick(r,hz/2,{},hz);A.equal(s.mode,"hand");
+ Object.assign(v,{x:52,z:h.z+1.2});tick(r,hz,{strikePress:1},hz);
+ A.equal(h.recovery.type,"wipe");tick(r,hz,{},hz);A.equal(h.recovery,null);
+ tick(r,hz,{aim:true},hz);near(s.aim,1);
+ console.log(hz,"Hz: return / catch speeds, melee recovery OK");
+}
+for(const hz of [30,60,120]){
+ const r=arena(),[h,v]=r.players,s=h.blade;
+ s.count=4;tick(r,hz,{aim:true},hz);
+ const z=h.z;
+ tick(r,1,{aim:true,confirmPress:1,move:1},hz);A.equal(s.mode,"slam");
+ tick(r,Math.ceil(hz*.35)-1,{move:1,yaw:1.9},hz);A.equal(r.rifts.length,0);
+ tick(r,1,{move:1},hz);A.equal(s.mode,"landed");near(s.lift,0);near(r.rifts[0].dx,0);
+ A.equal(r.events.filter(e=>e.type==="wrath").length,1);
+ tick(r,hz-1,{move:1,hit:true},hz);near(z,h.z);A(!h.attackMode);
+ tick(r,hz*2,{move:1},hz);near(h.z,z+4.6,.1);
+ const end=h.z;tick(r,hz,{move:1},hz);near(h.z,end+4.6);
+ console.log(hz,"Hz: drop, impact, full stop and ramp OK");
+}
+{
+ const r=arena(),[h,v,helper]=r.players;
+ Object.assign(v,{x:52,z:32.75,hp:1});
+ Object.assign(h.blade,{mode:"stuck",target:1,ready:0,vy:0,vz:25,vx:0,count:1});
+ Object.assign(helper,{x:51.695,z:36,item:{kind:"flashlight",charge:1,focus:0}});
+ tick(r,1,{recallPress:1});A.equal(h.carry,1);
+ helper.input=E.input({itemHeld:true,yaw:Math.PI,pitch:.25});v.input=E.input({use:true});
+ tick(r,119,{move:1,hit:true,use:true});A(E.flashlightBeam(r,helper).aimed);
+ A.equal(h.blindUntil,0);near(h.z,32);near(v.struggle,0);A(h.blade.snatch);near(helper.item.focus,0);
+ tick(r,1);A(!h.blade.snatch);
+ tick(r,59);A(h.blindUntil>r.time);A.equal(h.carry,null);
+ console.log("2s snatch blocks flashlight, then flash rescue OK");
+}
+
+for(const killer of ["thing","prototype","mother","prince"]){
+ const r=E.beginMatch([0,1],56,"station",{},killer),[h,v]=r.players;
+ const original=JSON.stringify(r.players);
+ for(let i=0;i<240;i++)E.step(r,1/60);
+ near(r.time,0);A.equal(JSON.stringify(r.players),original);
+ E.step(r,1/60);A(r.time>0);
+}
+console.log("4 s intro, no match activity until frame 241 OK");
+
+{
+ const Motion=require("../Source/network-motion.js");
+ const r=E.beginMatch([0,1],39,"house",{},"prince");
+ const clients=[new Motion(),new Motion()];
+ for(let i=0;i<254;i++){
+   const now=100+i/60;
+   for(const [id,motion] of clients.entries()){
+     if(i%2===0)motion.push({...structuredClone(E.view(r)),terrain:r.terrain},now);
+     const shot=motion.sample(now,1/60,id,E.input({}));
+     if(i<240)near(shot.introClock,i/60-4);
+     else A(shot.time>=0&&!('introClock' in shot));
+     A(Number.isFinite(shot.players[id].x));
+   }
+   E.step(r,1/60);
+ }
+ console.log("Both clients interpolate 30 Hz intro snapshots and resume play OK");
+}

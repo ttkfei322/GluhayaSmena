@@ -177,10 +177,10 @@ async function request(req,res){
     const profiles=Object.fromEntries(members.map(value=>[value.id,value.profile]));
     if(data.settings)room.settings=E.lobbySettings(data.settings);
     const {map,killer}=room.settings;
-    room.round=E.create(members.map(value=>value.id),undefined,map==="random"?undefined:map,profiles,killer);
+    room.round=E.beginMatch(members.map(value=>value.id),undefined,map==="random"?undefined:map,profiles,killer);
     broadcast(room);
   }
-  if(action==="input"&&room.round&&Number.isSafeInteger(data.sequence)&&data.sequence>member.version){
+  if(action==="input"&&room.round&&room.round.time>=0&&Number.isSafeInteger(data.sequence)&&data.sequence>member.version){
     const actor=room.round.players[member.id];
     const next=E.input(data.input);
     // Repeat the press serial on subsequent packets in case key-up arrives first.

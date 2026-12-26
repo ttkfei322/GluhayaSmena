@@ -899,6 +899,59 @@
     const duck=reach?(action.startsWith("hold")?-.46:1)*arc:0;
     return {brace,kick,duck,stagger:Math.min(1,(actor.stun||0)*2.1)};
   }
+  // Intro poses live on render copies only. Never move a spawn or consume a gameplay timer.
+  function openingShot(r,id,look,grids,aspect){
+    const t=Math.max(0,Math.min(config.introTime,config.introTime+(r.introClock??r.time)));
+    const u=t/config.introTime;
+    const actors=r.players.map(a=>{
+      const p={...a,intro:t,poseTime:t},floor=ShiftEngine.floorY(r.terrain,p);
+      if(p.id){
+        const glance=-smoothStep(t,.15,.86)+1.98*smoothStep(t,1.3,1.98)-.98*smoothStep(t,2.52,3.54);
+        p.yaw+=glance*.28;p.cameraYaw=p.yaw+1.12*glance;
+        p.cameraPitch=-.24+.32*smoothStep(t,.32,1.48)-.21*smoothStep(t,2,2.93);
+        p.crouch=.25*(1-smoothStep(t,2.5,3.76));
+      }else if(p.killer==="mother"){
+        const deck=r.terrain.house??r.terrain.saloon?.deck;
+        const under=deck&&floor<deck.lift-.1&&p.x>=deck.x0&&p.x<=deck.x1&&p.z>=deck.z0&&p.z<=deck.z1;
+        p.anchor=under?deck.lift:floor+8;
+        const lift=Math.min(4.2,Math.max(.4,p.anchor-floor-2.12));
+        p.hanging=1-smoothStep(t,.1,2.85);
+        p.cinematicY=floor+lift*p.hanging+.09*Math.sin(t*7)*p.hanging-.095*Math.sin(Math.PI*smoothStep(t,2.75,3.29));
+      }else if(p.killer==="prototype"){
+        p.power=smoothStep(t,.94,1.87)*(.78+.22*smoothStep(t,1.98,2.28));
+        p.offline=1-smoothStep(t,1.22,2.92);
+      }else if(p.blade){
+        const caught=2.57,b=p.blade={...p.blade,called:.85,caught,returnAt:.46,
+          mode:t<caught?"back":t<caught+config.sword.inspectTime?"catch":"hand"};
+        if(t<caught){
+          const a=ShiftEngine.returnTarget(r,p),side=1-smoothStep(t,.52,caught);
+          const f=Math.sin(side*Math.PI);
+          b.x=a.x+4.1*Math.cos(p.yaw)*side+.74*Math.sin(p.yaw)*f;
+          b.z=a.z-4.1*Math.sin(p.yaw)*side+.74*Math.cos(p.yaw)*f;
+          b.y=a.y+.52*f-.43*side;b.returnDistance=4.14;
+          b.returnAxis=[Math.cos(p.yaw),.08,-Math.sin(p.yaw)];
+        }
+      }
+      return p;
+    });
+    const round={...r,players:actors,time:t,effectTime:t},p=actors[id];
+    const y=p.cinematicY??ShiftEngine.floorY(r.terrain,p);
+    const settle=smoothStep(t,3.19,4),spin=.58*u+.42*smoothStep(u,0,1);
+    const angle=look.yaw+Math.PI+2*Math.PI*spin;
+    const tall=!id&&p.killer!=="mother",high=tall?1.31:id?.97:.98;
+    const a={x:p.x,y:y+high+settle*((id?1.41:1.77)-high),z:p.z};
+    const radius=(id?2.94:p.mother?5.25:4.16)+.31*Math.cos(u*Math.PI*2);
+    const elevation=.10+.24*Math.cos(2*Math.PI*u);
+    const v=norm([Math.sin(angle),elevation,Math.cos(angle)]);
+    // Keep a smooth arc. Fade only intervening scenery, never the subject.
+    const d=radius;
+    const eye=[a.x+d*v[0],a.y+d*v[1],a.z+d*v[2]],target=[a.x,a.y,a.z];
+    if(id&&settle){
+      const orbit=followCamera(r,p,look.yaw,look.pitch,t,null,grids,aspect);
+      for(let i=0;i<3;i++){eye[i]+=(orbit.eye[i]-eye[i])*settle;target[i]+=(orbit.target[i]-target[i])*settle;}
+    }
+    return {round,eye,target,cut:1-(id?settle:0)};
+  }
   function attackPose(p,time){
     if(p.pulseCharge>0)return {type:"charge",progress:Math.min(1,p.pulseCharge/config.pulseWindup),amount:0,yaw:p.yaw};
     if(p.attackMode){
@@ -1086,9 +1139,12 @@
     const rust=[.40,.23,.145],oxide=[.275,.306,.283],steel=[.39,.40,.37],coal=[.112,.117,.127],hot=[1,.27,.078];
     const weight=p.gaitBlend??(p.moved?1:0),gait=weight*Math.sin(p.gaitPhase??time*9.15),breath=Math.sin(time*2.15)*.016;
     const vault=p.vault?.duration?Math.sin(p.vault.time/p.vault.duration*Math.PI)*.52:0;
+    const offline=p.offline??0,power=p.power??1;
     const work=exertion(p),load=p.cinema?.stomp??0,bodyRock=-.26*work.duck-.12*work.kick-.19*work.stagger+.042*Math.sin((p.gaitPhase??time*9.15)*2)*weight+.035*(p.cinema?.ring??0);
     const world=([x,h,z])=>{
       const upper=Math.max(0,Math.min(1,(h-.44)*1.32));
+      const bow=offline*smoothStep(h,.84,2.08);
+      h-=.26*bow;z+=.29*bow;
       x+=upper*(.043*gait-.105*load);
       z+=upper*(.086*load-.09*(p.cinema?.shot||0)+.125*vault+.15*work.duck+.12*work.stagger);
       return [p.x+x*cs+z*sn,h+y+vault+upper*bodyRock,p.z+z*cs-x*sn];
@@ -1103,7 +1159,7 @@
     cable([[0,1.02,0],[0,1.28,-.04],[0,1.59,-.14]],[.16,.139,.122],steel);
     shell(0,1.08,-.035,.304,.167,.216,coal);
     shell(0,1.94,.075,.153,.187,.144,coal);
-    const head=2.106+breath-.074*(p.cinema?.aim||0);
+    const head=2.106+breath*power-.12*offline-.074*(p.cinema?.aim||0);
     // Worn protective brow, pressure tank, cooling ribs and high voltage bus.
     for(const d of [-1,1]){
       plate(d*.243,1.66,.248,.199,.269,.09,oxide,d*.43);
@@ -1125,9 +1181,10 @@
     shell(.005,head-.127,.207,.216,.118,.141,steel);
     shell(0,head-.015,.297,.208,.121,.094,coal);
     shell(.086,head+.011,.374,.077,.063,.045,rust);
-    shell(.086,head+.011,.408,.051,.041,.019,hot,1.64);
-    shell(-.113,head+.017,.360,.031,.026,.023,[.71,.56,.27],.69);
-    shell(-.061,head+.022,.376,.018,.016,.014,[.71,.56,.27],.66);
+    const lens=c=>c.map(x=>x*(.065+.935*power));
+    shell(.086,head+.011,.408,.051,.041,.019,lens(hot),1.64*power);
+    shell(-.113,head+.017,.360,.031,.026,.023,lens([.71,.56,.27]),.69*power);
+    shell(-.061,head+.022,.376,.018,.016,.014,lens([.71,.56,.27]),.66*power);
     for(let i=0;i<5;i++)plate((i-2)*.059,head-.119,.336,.028,.080,.025,coal,-.08);
     for(const i of [0,1,2])plate(.164+i*.023,head+.144-i*.034,.219-i*.009,.046,.017,.041,steel,-.3);
     cable([[-.175,head+.076,.249],[-.230,head+.027,.212],[-.235,head-.12,.237],[-.201,1.897,.182]],
@@ -1174,7 +1231,7 @@
       }
       if(mesh.detail>7)for(let i=0;i<3;i++)shell(side*(.21+i*.057),1.63+i*.041,.282-i*.022,.022,.022,.016,steel);
     }
-    prototypeArms(mesh,p,yaw,y,attackPose(p,p.poseTime??round.time),false,time);
+    prototypeArms(mesh,p,yaw,y-.2*offline,attackPose(p,p.poseTime??round.time),false,time);
   }
   function drawRockets(mesh,round){
     for(const r of round.rockets??[]){
@@ -1254,7 +1311,7 @@
     const m=p.mother,flight=m?.flight,perch=m?.perch??(flight?.end.mode==="climb"?flight.end:null);
     const y=p.cinematicY??(ShiftEngine.floorY(round.terrain,p)+ShiftEngine.skillLift(p)),yaw=p.yaw,cs=Math.cos(yaw),sn=Math.sin(yaw);
     const fraction=perch?(m.perch?1:Math.max(0,flight.elapsed/flight.duration*2-1)):0;
-    const fold=p.cinema?.pounce?(p.cinema.pounce*.67):flight?.end.mode==="drop"?.72:flight?.end.mode==="climb"?.48:0;
+    const fold=p.hanging?.66*p.hanging:p.cinema?.pounce?(p.cinema.pounce*.67):flight?.end.mode==="drop"?.72:flight?.end.mode==="climb"?.48:0;
     const sway=Math.sin(time*3.1)*.028,rearing=motherRearing(p),weight=p.gaitBlend||Number(p.moved||false);
     const effort=exertion(p),rotation=rearing*.45-.103*effort.duck-.076*effort.stagger+.068*effort.brace+.19*(p.cinema?.pounce||0)-.063*(p.cinema?.claws||0),cr=Math.cos(rotation),sr=Math.sin(rotation);
     const transform=([x,h,z])=>{
@@ -1268,6 +1325,15 @@
     const oval=(x,h,z,rx,ry,rz,color,glow=0)=>mesh.oval(world([x,h,z]),[rx,ry+(rz-ry)*fraction,rz+(ry-rz)*fraction],
       fraction>0?Math.atan2(perch.nx,perch.nz):yaw,color,glow,mesh.detail,glow?5:chitin);
     const tube=(points,radii,color,glow=0)=>mesh.tube(points.map(world),radii,color,glow,mesh.detail>10?11:8,chitin);
+    if(p.anchor&&p.intro<3.36){
+      const lift=smoothStep(p.intro,2.8,3.36);
+      const top=[p.x-.71*sn,p.anchor,p.z-.71*cs];
+      for(const d of [-1,0,1]){
+        const a=world([d*.27,1.61,-.71+d*.11]);
+        const point=f=>a.map((x,k)=>x+(top[k]-x)*f);
+        mesh.tube([point(lift),point(lift+(1-lift)*.24),top],[.015,.009,.006],[.75,.82,.85],.35,6);
+      }
+    }
     oval(0,1.23+sway,-.71,.66,.63,.95,obsidian);
     oval(0,1.42+sway,-.74,.56,.47,.86,armor);
     for(let i=0;i<5;i++){
@@ -1715,6 +1781,50 @@
     }
     mesh.oval(P(.26),[.101*scale,.101*scale,.101*scale],0,vein,.48+glow,8);
   }
+  // Geometry shared by the captive, the Prince's gauntlet and the first person view.
+  function shoulderLift(h,r,first){
+    const grab=h.blade?.snatch;
+    if(!grab||h.carry!==grab.id)return null;
+    const age=Math.max(0,(h.poseTime??r.time)-grab.at);
+    const rise=smoothStep(age,.34,1.04),turn=smoothStep(age,1.04,1.82);
+    const reach=smoothStep(age,0,.32),gather=smoothStep(age,.12,.76);
+    const c=Math.cos(h.yaw),s=Math.sin(h.yaw),base=ShiftEngine.floorY(r.terrain,h);
+    const dx=grab.x-h.x,dz=grab.z-h.z,ox=dx*c-dz*s,oz=dx*s+dz*c;
+    const arc=Math.sin(turn*Math.PI),angle=(turn+(grab.down?1-rise:0))*Math.PI*.5;
+    const side=ox+((first?-.29:-.21)-ox)*gather+(first?.65:.47)*turn+(first?.19:0)*arc;
+    const front=oz+((first?1.27:.95)-oz)*gather+.25*arc;
+    const lift=(grab.y-base)*(1-rise)+(grab.down?.25:.95)*(1-rise)+(first?1.21:1.55)*rise;
+    const anchor=[side+(.55-side)*turn,lift+(1.50-lift)*turn+(first?.07:.31)*arc,front*(1-turn)];
+    const yaw=grab.victimYaw-h.yaw;
+    const spin=Math.PI+(Math.atan2(Math.sin(yaw-Math.PI),Math.cos(yaw-Math.PI))*(1-gather))-Math.PI*turn;
+    const ca=Math.cos(angle),sa=Math.sin(angle),cy=Math.cos(spin),sy=Math.sin(spin);
+    const point=(x,y,z)=>{
+      const f=z*cy-x*sy,lat=x*cy+z*sy;
+      const X=anchor[0]+lat,Y=anchor[1]+(y-.95)*ca+f*sa,Z=anchor[2]+f*ca-(y-.95)*sa;
+      return [h.x+c*X+s*Z,base+Y,h.z+c*Z-s*X];
+    };
+    return {point,age,tilt:sa,clasp:reach*(1-smoothStep(age,1.37,1.86)),
+      neck:point(.035,1.428,.116),dip:(grab.down?.58:.19)*reach*(1-rise)};
+  }
+  const receiveAxis=[.27,.49,.83];
+  function bladeFlight(r,h){
+    const s=h.blade,pos=[s.x,s.y,s.z],cs=Math.cos(h.yaw),sn=Math.sin(h.yaw);
+    const goal=ShiftEngine.returnTarget(r,h);
+    const distance=Math.hypot(s.x-goal.x,s.y-goal.y,s.z-goal.z);
+    const settle=1-smoothStep(distance,0,Math.min(3.2,s.returnDistance||1));
+    const [x,y,z]=receiveAxis,finish=[cs*x+sn*z,y,cs*z-sn*x];
+    const start=s.returnAxis??finish;
+    const axis=norm(start.map((v,k)=>v*(1-settle)+finish[k]*settle+(k===1?.34:0)*Math.sin(Math.PI*settle)));
+    return {grip:pos,axis,settle,distance};
+  }
+  function wrathPose(h,t){
+    const s=h?.blade;
+    if(!s)return {glow:0,smash:0,dip:0,drop:0};
+    const age=t-(s.impactAt??-10),drop=smoothStep(t-s.cast,.034,config.sword.fallTime);
+    const smash=s.wrath?1-smoothStep(age,.21,.97):0;
+    const glow=s.count===4?s.aim:s.wrath?1-smoothStep(age,.035,.68):0;
+    return {glow,smash,drop,age,dip:smash*drop};
+  }
   function princeModel(mesh,p,time,round,first=false){
     const s=p.blade??{mode:"hand",aim:0,count:0,cast:-6,called:-6,rest:0},film=p.cinema;
     const yaw=p.yaw,cs=Math.cos(yaw),sn=Math.sin(yaw),pitch=first?p.cameraPitch||0:0;
@@ -1727,18 +1837,25 @@
     const vec=(a,b)=>a.map((v,k)=>v-b[k]),mix=(a,b,t)=>a.map((v,k)=>v+(b[k]-v)*t);
     const dusk=[.123,.133,.18],plate=[.234,.23,.294],edge=[.47,.45,.50],coal=[.066,.064,.086],brass=[.64,.47,.228],cloth=[.226,.036,.076];
     const phase=p.gaitPhase??0,move=p.gaitBlend||0,sway=Math.sin(phase)*move;
-    const pose=attackPose(p,p.poseTime??round.time),age=round.time-s.cast;
-    const k=pose.type==="lunge"?pose.progress:0,wipe=pose.type==="wipe"?pose.progress:0;
-    const cast=s.wrath&&age<.67?1-smoothStep(age,.34,.67):0;
-    const wind=s.mode==="wind"?smoothStep(round.time-s.windAt,0,config.sword.throwTime):0;
-    const grab=s.snatch&&p.carry===s.snatch.id?round.time-s.snatch.at:9;
-    const tearing=1-smoothStep(grab,.29,.62);
-    const overhead=s.count===4?s.aim||0:cast*(1-smoothStep(age,0,.17));
-    const both=film?1:Math.max((s.aim||0)*(1-wind),wipe>0?1-smoothStep(wipe,.64,1):0,cast);
-    const roll=.036*Math.sin(time*2.35)+.052*sway;
-    const bend=.16+.045*move+.05*k+.23*(p.pickup?p.amount:0)+.33*(p.board?.strike||0);
+    const clock=p.poseTime??round.time,pose=attackPose(p,clock),age=clock-s.cast;
+    const {smash:cast,drop,dip}=wrathPose(p,clock);
+    const wind=s.mode==="wind"?smoothStep(clock-s.windAt,0,config.sword.throwTime):0;
+    const lift=shoulderLift(p,round,first),grab=lift?.age??9;
+    const tearing=1-smoothStep(grab,.49,.99);
+    const recovery=p.recovery,after=clock-(recovery?.ended??-6);
+    const wiping=recovery?.type==="wipe"&&after<recovery.duration;
+    const miss=recovery?.type==="lunge"&&after<recovery.duration;
+    const wipe=wiping?Math.max(0,after/recovery.duration):0;
+    // Finish even a point-blank hit from the contact pose, then flick and recover.
+    const impact=recovery?.swingAge??0;
+    const start=.28*smoothStep(impact,0,.085)+.72*smoothStep(impact/(recovery?.swingStop||config.lungeTime),.29,.97);
+    const k=p.attackMode==="lunge"?pose.progress:(miss||wiping)?start+(1-start)*smoothStep(after,0,.135):0;
+    const overhead=s.count===4?s.aim||0:cast*(1-drop);
+    const both=film?1:Math.max((s.aim||0)*(1-wind),wiping?smoothStep(wipe,.06,.24)*(1-smoothStep(wipe,.55,.81)):0,cast);
+    const roll=.036*Math.sin(time*2.35)+.052*sway+.18*dip-.15*Math.sin(Math.PI*wipe);
+    const bend=.16+.045*move+.05*k+.23*(p.pickup?p.amount:0)+.33*(p.board?.strike||0)+.38*dip+(lift?.dip??0);
     const bob=.027*Math.cos(phase*2)*move+Math.sin(time*2.31)*.009;
-    const W=(x,y,z)=>pt(x,y+bob,z+bend*Math.max(0,y-.97));
+    const W=(x,y,z)=>pt(x,y+bob-(.33*dip+(lift?.dip??0)*.95)*smoothStep(y,.37,1.67),z+bend*Math.max(0,y-.97));
     const tube=(pts,rad,col,g=0,mat=iron,num=8)=>mesh.tube(pts,rad,col,g,num,mat);
     const ball=(q,a,b,c,col,g=0)=>mesh.oval(q,[a,b,c],yaw,col,g,9,iron);
     const spike=(a,b,r,col)=>tube([a,mix(a,b,.41),b],[r,r*.61,.002],col,.015,iron,5);
@@ -1789,19 +1906,27 @@
     }
     let g=first?[.507+.022*sway,1.416+.014*move*Math.cos(phase*2),.798]:[.53,1.06+.066*sway,.02-.206*sway],
         dir=first?[.58,-.71,-.26]:[.098,-.456,-.888];
-    if(k>0){
-      const swing=smoothStep(k,.13,.98),weight=p.attackMode?smoothStep(k,0,.14):pose.amount;
-      g=mix(g,mix([.47,1.78,.57],[-.377,1.235,.814],swing),weight);
-      dir=mix(dir,[.71-1.52*swing,.86-1.46*swing,.13+.74*Math.sin(Math.PI*swing)],weight);
-    }else if(wipe>0){
-      const swing=smoothStep(wipe,.3,.49),reset=smoothStep(wipe,.63,1);
-      g=mix([-.373+.744*swing,1.44+.082*Math.sin(wipe*9),.825],g,reset);
-      dir=mix([-.82+1.66*swing,.29,.45],dir,reset);
+    const rest=g,restDir=dir;
+    if(p.attackMode==="lunge"||wiping||miss){
+      const swing=smoothStep(k,.13,.98),weight=smoothStep(k,0,.14)*(miss?1-smoothStep(after,.11,recovery.duration):1);
+      const end=[-.377,1.235,.814];
+      g=mix(g,mix([.47,1.78,.57],end,swing),weight);
+      dir=mix(dir,[.71-1.52*swing,.86-1.46*swing,.13+.74*Math.sin(swing*2.41)],weight);
+      if(wiping){
+        const lift=smoothStep(wipe,.07,.29),snap=smoothStep(wipe,.31,.47),reset=smoothStep(wipe,.59,1);
+        g=mix(mix(g,[-.373+.744*snap,1.44+.082*Math.sin(snap*Math.PI),.825],lift),rest,reset);
+        dir=mix(mix(dir,[-.82+1.66*snap,.29,.45],lift),restDir,reset);
+      }
     }else if(cast){
-      const swing=smoothStep(age,.015,.29);
-      g=mix(g,mix(first?[.084,2.197,.908]:[.12,2.66,.35],[-.26,1.17,.83],swing),cast);
-      const cut=[.59-.88*swing,Math.cos(swing*2.52),-.19+1.23*Math.sin(swing*2.41)];
-      dir=mix(dir,first?mix([.71,.067,.93],cut,smoothStep(age,0,.12)):cut,cast);
+      const high=first?[.084,2.197,.908]:[.15,2.68,.37];
+      const raised=first?[.71,.067,.93]:[.68,.49,-.47];
+      const down=first?[.096,1.05,1.01]:[.083,.98,1.02];
+      const arc=Math.sin(drop*Math.PI);
+      const path=mix(high,down,drop);path[2]+=.35*arc;
+      g=mix(g,path,cast);
+      const axis=mix(raised,first?[.036,-.74,.81]:[.01,-.49,1],drop);
+      axis[2]+=1.09*arc;
+      dir=mix(dir,axis,cast);
     }else if(s.aim){
       const poseUp=smoothStep(overhead,0,1);
       const guard=mix([.176,1.54,.78],first?[.084,2.197,.908]:[.15,2.68,.37],poseUp);
@@ -1812,13 +1937,22 @@
         g=mix(g,[.102,1.647,1.13],thrust);g[0]+=.225*pull;g[1]+=.145*pull;g[2]-=.235*pull;
         dir=[.08*pull,.086+.195*pull+(first?0:Math.sin(p.cameraPitch)),1];
       }
+    }else if(s.mode==="catch"){
+      const u=(clock-s.caught)/config.sword.inspectTime;
+      const inspect=smoothStep(u,.10,.46),lower=smoothStep(u,.61,1);
+      const recoil=Math.sin(Math.PI*smoothStep(u,0,.24));
+      g=mix(mix(ShiftEngine.catchGrip,[.23,1.43,.68],inspect),rest,lower);
+      g[2]-=.16*recoil;g[1]+=.08*recoil;
+      dir=mix(mix(receiveAxis,[-.69,.43,.48],inspect),restDir,lower);
+      dir[1]+=.18*recoil;dir[2]+=.36*Math.sin(lower*Math.PI);
     }else if(s.mode!=="hand"){
-      const call=s.mode==="pull"||s.mode==="back",reach=call?smoothStep(round.time-s.called,0,.13):1-smoothStep(age,.08,.42);
-      g=mix([.509,1.20,.42],call?[.254,1.734,.96]:[.102,1.647,1.13],reach);
+      const call=s.mode==="pull"||s.mode==="back",reach=call?Math.max(smoothStep(clock-s.called,0,.13),
+        s.mode==="back"?bladeFlight(round,p).settle:0):1-smoothStep(age,.08,.42);
+      g=mix([.509,1.20,.42],call?ShiftEngine.catchGrip:[.102,1.647,1.13],reach);
     }
     if(tearing){
-      const ease=smoothStep(grab,.045,.30);
-      g=mix(g,mix([.112,1.32,.93],[.51,1.70,.57],ease),tearing);
+      const ease=smoothStep(grab,.15,.55);
+      g=mix(g,mix([.112,1.27,.91],[.54,1.49,.62],ease),tearing);
       dir=mix(dir,[-.17+.59*ease,-.23+.46*ease,.93],tearing);
     }
     if(p.board)g=[.37,1.26-.5*p.board.strike,.64];
@@ -1834,7 +1968,14 @@
     for(const d of [-1,1]){
       const arm=W(d*(first?.395:.405),first?1.34:1.75,first?.092:.01);
       const other=mix(W(-.477,1.04-.048*sway,.166+.192*sway),vec(grip,axis.map(v=>v*.235)),both);
-      const hand=d===1?grip:mix(other,W(-.18,1.12+.48*smoothStep(grab,.12,.42),.63),tearing);
+      const hand=d===1?grip:lift?mix(other,lift.neck,lift.clasp):other;
+      if(d<0&&lift&&lift.clasp>0){
+        for(let j=0;j<4;j++){
+          const finger=(x,y,z)=>[hand[0]+x*cs+z*sn,hand[1]+y,hand[2]+z*cs-x*sn];
+          const dy=(j-1.5)*.043;
+          tube([finger(-.035,dy,.01),finger(.087,dy,.041),finger(.119,dy,.117*lift.clasp)],[.031,.026,.016],edge);
+        }
+      }
       const elbow=mix(arm,hand,.49);
       const wide=.179+.259*overhead;
       elbow[0]+=cs*wide*d;elbow[2]-=sn*wide*d;elbow[1]+=-.167+(first?.438:.31)*overhead;
@@ -1844,8 +1985,8 @@
       ball(hand,.103,.119,.122,dusk);
       for(let j=-1;j<3;j++)ball(vec(hand,[0,j*.042,-.067]),.085,.024,.061,plate);
     }
-    if(s.mode==="hand"||s.mode==="wind"||film){
-      blackthorn(mesh,grip,axis,side,cast?4:s.count,first?.70:1);
+    if(s.mode==="hand"||s.mode==="wind"||s.mode==="catch"||s.mode==="slam"||s.mode==="landed"||film){
+      blackthorn(mesh,grip,axis,side,cast?4:s.count,first?.70+.30*(s.mode==="catch"?1-smoothStep(clock-s.caught,0,.3):0):1);
       const fling=smoothStep(wipe,.34,.47)*(1-smoothStep(wipe,.47,.71));
       if(fling)for(let i=0;i<11;i++){
         const dist=(first?.72:1.04)+.24*Math.sin(i),age=(wipe-.34)*4.8;
@@ -1855,11 +1996,29 @@
       }
     }
   }
-  function looseBlade(mesh,round){
-    const h=round.players[0],s=h.blade;
-    if(!s||s.mode==="hand"||s.mode==="wind")return;
-    const axis=norm(s.mode==="back"?[s.x-h.x,s.y-1.6-ShiftEngine.floorY(round.terrain,h),s.z-h.z]:
-      s.mode==="land"&&s.impact==="ground"?[s.vx*.008,-1,s.vz*.008]:[s.vx,s.mode==="fly"||s.mode==="land"?s.vy:-3,s.vz]);
+  function looseBlade(mesh,round,first){
+    const h=first||round.players[0],s=h.blade;
+    if(!s||!["back","land","stuck","fly","pull"].includes(s.mode))return;
+    if(s.mode==="back"){
+      const flight=bladeFlight(round,h);
+      if(first){
+        const c=Math.cos(h.yaw),s=Math.sin(h.yaw),a=h.cameraPitch||0;
+        const goal=ShiftEngine.returnTarget(round,h);
+        const rotate=(v,y)=>{
+          const f=v[0]*s+v[2]*c,dy=v[1]-y,d=(Math.cos(a)-1)*f-Math.sin(a)*dy;
+          return [v[0]+s*d,v[1]+(Math.cos(a)-1)*dy+f*Math.sin(a),v[2]+c*d];
+        };
+        const target=rotate([goal.x-h.x,1.52,goal.z-h.z],1.77);
+        const bias=[target[0]+h.x-goal.x,target[1]-1.52,target[2]+h.z-goal.z];
+        flight.grip=flight.grip.map((v,k)=>v+bias[k]*flight.settle);
+        const axis=rotate(flight.axis,0);
+        flight.axis=norm(flight.axis.map((v,k)=>v+(axis[k]-v)*flight.settle));
+      }
+      blackthorn(mesh,flight.grip,flight.axis,[Math.cos(h.yaw),0,-Math.sin(h.yaw)],s.count);
+      return;
+    }
+    const axis=norm(s.mode==="land"&&s.impact==="ground"?[s.vx*.008,-1,s.vz*.008]:
+      [s.vx,s.mode==="fly"||s.mode==="land"?s.vy:-3,s.vz]);
     const v=round.players[s.target],pos=v?[v.x,ShiftEngine.floorY(round.terrain,v)+(v.status==="up"?1.07:.23),v.z]:[s.x,s.y,s.z];
     // Blade + pommel span 2.67 m. Sink 40 percent of that span past impact.
     const inset=s.mode==="land"?2.21-2.67*.4:v?1.32:2.13;
@@ -1868,16 +2027,27 @@
   }
   function wraithHands(mesh,r,camera){
     const h=r.players[0],s=h.blade;
-    if(s?.mode!=="pull")return;
-    const v=r.players[s.target];if(!v)return;
-    const age=(r.effectTime??r.time)-s.called,d=ShiftEngine.dist(h,v)||1;
+    const sword=s.mode==="back"?bladeFlight(r,h):null;
+    const target=r.players[s.target];
+    if(!sword&&!target)return;
+    const v=sword?{x:s.x+sword.axis[0]*.63,z:s.z+sword.axis[2]*.63}:target;
+    const age=(h.poseTime??r.time)-(sword?s.returnAt:s.called),d=ShiftEngine.dist(h,v)||1;
     const fx=(h.x-v.x)/d,fz=(h.z-v.z)/d;
-    const level=ShiftEngine.floorY(r.terrain,v)+(v.status==="up"?1.14:.34);
+    const level=sword?s.y+sword.axis[1]*.63:ShiftEngine.floorY(r.terrain,v)+(v.status==="up"?1.14:.34);
     const red=[1,.024,.047],core=[1,.265,.182],maroon=[.47,.007,.08];
-    const weight=smoothStep(age,0,.11);
+    const weight=sword?smoothStep(age,0,.065)*smoothStep(sword.distance,.04,.68):smoothStep(age,0,.11);
+    if(!weight)return;
     for(const sign of [-1,1]){
       const phase=age*8+sign*1.35;
-      const at=(u,y,f)=>[v.x+fz*sign*u+fx*f,level+y+.043*Math.sin(phase),v.z-fx*sign*u+fz*f];
+      const at=(u,y,f)=>{
+        if(sword){
+          const [a,b,c]=sword.axis,side=norm([c,0,-a]);
+          const along=.38*sign-.46*f;
+          return [v.x+a*along+side[0]*sign*(u-.21),level+b*along+y*.72,
+            v.z+c*along+side[2]*sign*(u-.21)];
+        }
+        return [v.x+fz*sign*u+fx*f,level+y+.043*Math.sin(phase),v.z-fx*sign*u+fz*f];
+      };
       const pull=.1*Math.sin(phase),spread=.18*(1-weight),curl=.04*Math.cos(phase);
       const wrist=at(.49+spread,-.113,.42+pull),palm=at(.395+spread,.04,.055+pull);
       const ribbon=(a,b,ra,rb,col,opacity)=>{
@@ -1907,6 +2077,28 @@
       }
       const thumb=at(.275+spread,-.12,.236+pull);
       ribbon(wrist,thumb,.064,.048,red,.98);ribbon(thumb,at(.207+spread,.006,.173+pull),.049,.011,core,.96);
+    }
+  }
+  function wrathLight(mesh,r,h,camera,power,time){
+    const floor=ShiftEngine.floorY(r.terrain,h),mid=floor+h.blade.lift+1.25;
+    const red=[1,.018,.063],ember=[1,.34,.19],{glow,age}=power;
+    const at=(theta,radius,y)=>[h.x+Math.sin(theta)*radius,y,h.z+Math.cos(theta)*radius];
+    // Wisps rise from below the armour and turn outwards on contact.
+    for(let i=0;i<42;i++){
+      const u=(time*.91+i*.618)%1,a=i*2.39+time*1.04+u*.88;
+      const radius=.68+.41*u+.14*Math.sin(i*17)+power.dip*.52;
+      const y=mid-1.42+u*2.87;
+      const begin=at(a,radius,y),tip=at(a+.23,radius+.078,y+.17+.39*u);
+      const side=begin.map((v,k)=>v+camera.r[k]*(.078-.061*u));
+      mesh.flat([begin,side,tip],i%4?red:ember,glow*Math.sin(Math.PI*u)*.85);
+    }
+    if(age<0||age>.58)return;
+    const u=age/.58,scale=3.24*Math.sqrt(u);
+    for(let i=0;i<48;i++){
+      const a=i*Math.PI/24,b=a+Math.PI/24;
+      const A=at(a,scale,floor+.09),B=at(b,scale,floor+.09);
+      const tail=at(a,.86*scale,floor+.06+.34*Math.sin(Math.PI*u)*(.58+.42*Math.cos(i*13)));
+      mesh.flat([A,B,tail],i%3?red:ember,.94*(1-u));
     }
   }
   function riftMarks(mesh,r,camera){
@@ -2059,6 +2251,7 @@
     const motionTilt=body?(body.air*(body.vault?.fast?.44:.26)+body.drop*.22+body.low*.14+
       (moving&&pace==="run"?.22:0)+body.landing*.11):0;
     const injured=!hunter&&p.hp===1;
+    const grabPose=carrier?.blade?.snatch?.id===p.id?shoulderLift(carrier,round,p.liftView):null;
     const world=([x,h,z])=>{
       if(p.cinemaVictim)return p.cinemaVictim.victimPoint([x,h,z]);
       if(hunter){
@@ -2085,18 +2278,7 @@
         return [p.x-x+.085*head*slump,y+h+.39+.075*recoil-(.13+.057*head)*slump,
           p.z+.28-z+.085*recoil-(.055+.125*head)*slump];
       }
-      const grab=carrier?.blade?.snatch;
-      if(grab?.id===p.id){
-        const u=smoothStep(round.time-grab.at,.04,.5);
-        if(u<1){
-          const a=Math.PI*.5*(grab.down?1:u),depth=(.95-h)*Math.sin(a)+z*Math.cos(a);
-          const space=p.liftView?Math.sin(Math.PI*u):0;
-          const height=(h-.95)*Math.cos(a)+z*Math.sin(a),side=x+.55*u+.42*space;
-          return [grab.x+(p.x-grab.x)*u+cs*side+sn*(depth+.34*space),
-            grab.y+(grab.down?.25:.95)*(1-u)+(y-grab.y+1.50)*u+height+.12*Math.sin(Math.PI*u)-.38*space,
-            grab.z+(p.z-grab.z)*u+cs*(depth+.34*space)-sn*side];
-        }
-      }
+      if(grabPose)return grabPose.point(x,h,z);
       if(carried){[h,z]=[z+1.50+.041*Math.sin(time*9),-h+.95];x+=.55+.035*Math.sin(time*4.5);}
       else if(body&&!prone){
         const upper=Math.max(0,h-.63);
@@ -2114,7 +2296,7 @@
     };
     const lit=c=>hurt?c.map((v,i)=>Math.min(1,v*.68+[.34,.08,.04][i])):c;
     const ball=(x,h,z,rx,ry,rz,c,shine=0,mat=5,twist=0)=>{
-      const tilt=p.cinemaVictim?Math.abs(Math.sin(p.cinemaVictim.tilt)):carried?1:0;
+      const tilt=p.cinemaVictim?Math.abs(Math.sin(p.cinemaVictim.tilt)):grabPose?grabPose.tilt:carried?1:0;
       mesh.oval(world([x,h,z]),[rx,ry+(rz-ry)*tilt,rz+(ry-rz)*tilt],yaw+twist,lit(c),shine,mesh.detail,mat);
     };
     const limb=(joints,radii,color,shine=0)=>mesh.tube(joints.map(world),radii,lit(color),shine);
@@ -2166,9 +2348,11 @@
         ball(side*.26,.12+lift,toe,.139,.12,.229,mask);
         for(let j=-1;j<=1;j++)limb([[side*.26+j*.061,.12+lift,toe+.119],[side*.26+j*.078,.034+lift,toe+.296]],[.055,.005],edge);
         for(let i=0;i<2;i++){
+          const growth=p.intro==null?1:smoothStep(p.intro,.19+i*.39+side*.15,2.43+i*.51);
+          if(growth<.01)continue;
           const points=[],phase=time*4.2+side*.82+i*1.7;
           for(let t=0;t<=6;t++){
-            const u=t/6;
+            const u=t/6*growth;
             points.push([side*(.35+u*(.96+i*.32)+Math.sin(phase+u*5)*u*.27),
               1.66+(i?-.85:.83)*u+Math.cos(phase+u*5)*u*.31,-.23-.67*u+Math.sin(phase+u*3)*u*.31]);
           }
@@ -2185,7 +2369,7 @@
             });
             mesh.tube(bent,[.133,.118,.10,.079,.053,.027,.007],edge,0,10,chitin);
           }else limb(points,[.13,.116,.094,.069,.047,.03,.008],i?onyx:edge);
-          if(mesh.detail>6&&!(i===0&&p.cinema?.tendrils>0)){const [x,h,z]=points[3];ball(x,h,z,.089,.057,.063,[.70,.035,.16],.37);}
+          if(mesh.detail>6&&growth>.46&&!(i===0&&p.cinema?.tendrils>0)){const [x,h,z]=points[3];ball(x,h,z,.089,.057,.063,[.70,.035,.16],.37);}
         }
       }
       actionRig(mesh,p,pose.yaw??yaw,y,pose,false,time);
@@ -2470,7 +2654,7 @@
       else actionRig(mesh,player,player.yaw,baseY,pose,true,time);
     }
     drawRockets(mesh,round);
-    if(!film&&round.players[0].blade)looseBlade(mesh,round);
+    if(!film&&round.players[0].blade)looseBlade(mesh,round,player?.id===0?player:null);
     if(terrain.map==="west")rollTumbleweed(mesh,terrain,round.time);
     const h=round.players[0];
     if(h.attackMode){
@@ -2748,7 +2932,7 @@
     gl.useProgram(program);gl.enable(gl.DEPTH_TEST);
     const attrs=["aPos","aColor","aGlow","aFace","aMaterial","aTex"].map(name=>gl.getAttribLocation(program,name));
     attrs.forEach(a=>gl.enableVertexAttribArray(a));
-    const uniform=Object.fromEntries(["uView","uProj","uEye","uTime","uEnvironment","uDeckHeight","uWorldSize","uExposure","uStain","uStainRange","uRays","uMaterials","uLighting","uAtlasReady","uMarkPass","uAura","uLightCount","uTorch[0]","uAxis[0]"].map(name=>[name,gl.getUniformLocation(program,name)]));
+    const uniform=Object.fromEntries(["uView","uProj","uEye","uTime","uEnvironment","uDeckHeight","uWorldSize","uExposure","uOpening","uWrath","uStain","uStainRange","uRays","uMaterials","uLighting","uAtlasReady","uMarkPass","uAura","uLightCount","uTorch[0]","uAxis[0]"].map(name=>[name,gl.getUniformLocation(program,name)]));
     let version=0,lastPortrait=null;
     function texture(unit,uniformName,pixel){
       const result=gl.createTexture();
@@ -2928,6 +3112,8 @@
       const device=Math.min(1.24,window.devicePixelRatio||1)*scale;
       const w=Math.max(1,Math.floor(canvas.clientWidth*device)),h=Math.max(1,Math.floor(canvas.clientHeight*device));
       if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;}
+      const opening=round.time<0&&player?openingShot(round,player.id,look,[mapGrid,barrierGrid],w/h):null;
+      if(opening){round=opening.round;time=round.time;player=null;viewerId=null;showShapes=false;}
       const film=ShiftCinematics.executionFrame(round,round.presentationTime??round.time);
       if(film){player=null;viewerId=null;showShapes=false;}
       else{
@@ -2946,7 +3132,8 @@
         player.carry===null&&player.mother.readyAt<=round.time;
       const motherPoint=aimingMother?ShiftEngine.motherTarget(round,player,look.yaw,look.pitch):null;
       let eye,target,motherAimCamera=look;
-      if(film){({eye,target}=film.camera);}
+      if(opening){({eye,target}=opening);}
+      else if(film){({eye,target}=film.camera);}
       else if(round.deathView&&player){
         const base=ShiftEngine.floorY(round.terrain,player),u=smoothStep(round.deathView.age,0,2.4);
         const origin={x:player.x,y:base+1.34,z:player.z-.81};
@@ -2958,9 +3145,19 @@
       else if(player){
         const baseY=ShiftEngine.floorY(round.terrain,player)+ShiftEngine.skillLift(player);
         let yaw=look.yaw,pitch=look.pitch;
-        if(!player.id&&player.blade?.snatch&&player.carry===player.blade.snatch.id){
-          const age=round.time-player.blade.snatch.at;
-          pitch-=.23*smoothStep(age,0,.13)*(1-smoothStep(age,.22,.52));
+        if(!player.id&&player.blade){
+          const t=player.poseTime??round.time,lift=shoulderLift(player,round,true),rage=wrathPose(player,t);
+          if(lift){
+            const down=player.blade.snatch.down;
+            pitch-=(down?.68:.22)*smoothStep(lift.age,0,.22)*(1-smoothStep(lift.age,.38,1.02));
+            pitch+=.087*smoothStep(lift.age,.64,1.04)*(1-smoothStep(lift.age,1.3,1.94));
+          }
+          if(ShiftEngine.bladeLocked(player)){
+            yaw=player.blade.snatch?.yaw??Math.atan2(player.blade.axis.dx,player.blade.axis.dz);
+            player={...player,yaw};
+          }
+          pitch-=.39*rage.dip;
+          if(rage.dip&&rage.age>0)pitch+=.064*Math.sin(rage.age*57)*Math.exp(-rage.age*10);
           player={...player,cameraPitch:pitch};
         }
         if(!player.id&&player.pickup){
@@ -3014,10 +3211,19 @@
       const environment=round.terrain.map==="west"?1:round.terrain.house?2:0;
       gl.uniform1f(uniform.uEnvironment,environment);
       gl.uniform1f(uniform.uDeckHeight,round.terrain.house?.lift??round.terrain.saloon?.lift??0);
+      const prince=round.players[0];
+      const power=wrathPose(prince,prince.poseTime??round.time);
+      gl.uniform4f(uniform.uWrath,prince.x,ShiftEngine.floorY(round.terrain,prince)+ShiftEngine.skillLift(prince)+1.35,
+        prince.z,film?0:power.glow*(1+.49*power.dip));
       stain(round,round.players[0],viewerId>0&&player?.id>0&&!ShiftEngine.innerFearActive(round,round.players[viewerId])&&ShiftEngine.dist(player,round.players[0])<50);
       const beams=sceneBeams(round,player,film);
+      if(opening){
+        const dx=target[0]-eye[0],dz=target[2]-eye[2],d=Math.hypot(dx,dz)||.001;
+        gl.uniform3f(uniform.uOpening,dx/d,dz/d,(d-.33)*opening.cut);
+      }
       draw(staticBuffer,mapCount);
       if(barrierCount)draw(barrierBuffer,barrierCount);
+      if(opening)gl.uniform3f(uniform.uOpening,0,0,0);
       if(lightTerrain!==round.terrain){lightTerrain=round.terrain;relayLights=new Float32Array(round.relays.length*4);lastLightFrame=time;}
       const lightStep=Math.min(.09,Math.max(0,time-lastLightFrame))*2.4;lastLightFrame=time;
       const state=sceneMesh;state.reset();state.chest=null;
@@ -3077,7 +3283,8 @@
         const marks=markMesh;marks.reset();groundMarks(marks,round,eye);
         relaySparks(marks,round,camera);
         atmosphere(marks,round,camera,practicalLights,time);
-        if(round.players[0].blade?.mode==="pull")wraithHands(marks,round,camera);
+        if(["pull","back"].includes(round.players[0].blade?.mode))wraithHands(marks,round,camera);
+        if(power.glow>0&&!film)wrathLight(marks,round,prince,camera,power,time);
         if(round.rifts?.length)riftMarks(marks,round,camera);
         if(round.terrain.map==="west")blowingSand(marks,round,camera,time);
         const help=player?.id===viewerId&&ShiftEngine.combatAidTarget(round,player);
@@ -3223,7 +3430,7 @@
       gl.uniformMatrix4fv(uniform.uView,false,camera.view);
       gl.uniformMatrix4fv(uniform.uProj,false,camera.proj);
       gl.uniform3fv(uniform.uEye,eye);gl.uniform1f(uniform.uTime,0);
-      gl.uniform1i(uniform.uLightCount,0);gl.uniform1f(uniform.uEnvironment,3);gl.uniform1f(uniform.uDeckHeight,0);gl.uniform4f(uniform.uStain,0,0,0,0);
+      gl.uniform1i(uniform.uLightCount,0);gl.uniform1f(uniform.uEnvironment,3);gl.uniform1f(uniform.uDeckHeight,0);gl.uniform4f(uniform.uStain,0,0,0,0);gl.uniform4f(uniform.uWrath,0,0,0,0);
       const state=portraitMesh;state.reset();state.detail=16;
       const actor={id:hero<0?0:1,killer:hero===-4?"prince":hero===-3?"mother":hero===-2?"prototype":"thing",hero,x:0,z:0,yaw,status:"up",hp:2};
       if(stage&&!head){

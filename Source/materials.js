@@ -92,6 +92,8 @@
     uniform float uDeckHeight;
     uniform vec2 uWorldSize;
     uniform vec4 uStain;
+    uniform vec4 uWrath;
+    uniform vec3 uOpening;
     uniform float uStainRange;
     uniform sampler2D uRays;
     uniform sampler2D uMaterials;
@@ -202,6 +204,11 @@
 
     void main(){
       float distanceToEye=length(vPos-uEye);
+      if(uOpening.z>0. && vPos.y>.07){
+        float depth=dot(vPos.xz-uEye.xz,uOpening.xy);
+        float coverage=smoothstep(uOpening.z-.42,uOpening.z+.08,depth);
+        if(coverage<=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837)))))discard;
+      }
       if(vFace.w<-.5&&distanceToEye<.94){
         float visibility=smoothstep(.32,.94,distanceToEye);
         if(visibility<=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.005837)))))discard;
@@ -391,6 +398,13 @@
       if(metalLike>.5)base+=vec3(.12,.16,.17)*fresnel*max(0.,n.y+.2);
       base+=vColor*vGlow*(.31+vGlow*.13);
       base+=vec3(.95,.025,.012)*stain();
+      if(uWrath.w>0.){
+        vec3 delta=vPos-uWrath.xyz;
+        float aura=1.-smoothstep(.48,4.7,length(delta));
+        float rim=1.-abs(dot(eyeDirection,n));
+        float pulse=.91+.09*sin(uTime*14.+delta.y*4.);
+        base+=vec3(1.,.017,.041)*pulse*uWrath.w*aura*aura*(.41+1.25*rim*rim+.38*vColor.r);
+      }
       // Project a soft core and penumbra on the actual material under each beam.
       for(int i=0;i<4;i++){
         if(i>=uLightCount)break;

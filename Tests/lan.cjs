@@ -18,6 +18,8 @@ async function run(mode){
   }}catch(e){if(!stop.signal.aborted)throw e}
  });
  await wait(100);await post("start",host);await wait(320);
+ for(const arr of snapshots)A(arr.at(-1).time<0);
+ await wait(4000);
  const s=snapshots.map(a=>a.at(-1));if(mode>=3){
    A.equal(s[0].killer,"prince");
    for(let i=1;i<=5;i++){await post("input",{...host,sequence:i,input:{aim:true,confirmPress:1}});await wait(225)}
@@ -35,7 +37,7 @@ async function run(mode){
      console.log("prince auto carry, two clients OK");return;
    }
    for(const arr of snapshots){const r=arr.at(-1);A.equal(r.players[0].blade.mode,"pull");A(r.players[1].z<32.8&&r.players[1].z>31.85)}
-   await wait(2100);
+   await wait(3300);
    for(const arr of snapshots)A.equal(arr.at(-1).players[0].blade.mode,"hand");
    console.log("prince throw and recall, two clients OK");return;
  }
