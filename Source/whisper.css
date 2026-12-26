@@ -89,7 +89,6 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
 /* Role selection and the shared pre-match stage */
 #stageBack{border:0;background:#160925;color:#fceaff;box-shadow:-4px 3px #ff1386;font:italic 900 14px var(--display);text-transform:uppercase;transform:skew(-9deg);padding:9px 18px}
 #stageBack:hover{background:#a50fc9}
-#stageTrail{margin:4vh 0 2.8vh;color:#ff93cf;font:italic 1000 clamp(13px,1.3vw,20px) var(--display);letter-spacing:.035em;text-transform:uppercase;text-shadow:2px 3px #0f021e}
 #lobby[data-screen=roles] .menu-brand{margin-bottom:5vh}
 #roleNav #crew{width:96%;padding-left:6%}
 #roleNav #hunter{width:86%;padding-left:6%}
@@ -99,8 +98,6 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
 #lobby[data-screen=stage] .menu-brand{display:none}
 #lobby[data-screen=stage]{padding-top:6vh}
 #lobby[data-screen=stage] .menu-shell{width:min(42vw,550px);padding-bottom:105px}
-#lobby[data-screen=stage] #stageTrail{margin-top:7vh;margin-bottom:4vh}
-#lobby[data-screen=stage]:has(#online:not([hidden])) #stageTrail{margin:3vh 0}
 #lobby #deploy{position:fixed;bottom:6vh;left:46%;width:clamp(237px,26vw,435px);min-height:clamp(53px,8vh,84px);z-index:7;transform:translateX(-50%) rotate(-3deg);transform-origin:center;background:#fff0ff}
 #lobby #deploy:before{background:linear-gradient(108deg,#7419ee,#ee087c 83%)}
 #lobby #deploy:hover{transform:translateX(-50%) rotate(1deg) scale(1.05);background:#ffd3fa}
@@ -125,3 +122,34 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
 @media(max-height:700px){#lobby[data-screen=stage]{padding-top:3vh}#lobby #online{max-height:39vh}#lobby #kitNav .menu-item{min-height:45px}#lobby #deploy{bottom:4vh}}
 
 #lobby[data-screen=stage] .character-stage strong{font-size:clamp(19px,2.7vw,50px)}
+#lobby #roleNav,#lobby #kitNav{margin-top:clamp(23px,6vh,64px)}
+#lobby:has(#online:not([hidden])) #kitNav{margin-top:3vh}
+#lobby #deploy,#lobby #roleNav button,#lobby #kitNav button{display:grid;grid-template-columns:13% minmax(0,1fr) 8%;align-items:center;justify-content:initial;text-align:left;gap:3%;padding:0 8% 0 6%;container-type:inline-size}
+#lobby #deploy{padding:0 2.3vw 0 1.65vw}
+#lobby #deploy:after,#lobby #roleNav button:after,#lobby #kitNav button:after{content:"";position:static;display:block;width:clamp(9px,.86vw,17px);height:clamp(9px,.86vw,17px);border-style:solid;border-width:4px 4px 0 0;transform:rotate(45deg);justify-self:center}
+#lobby #deploy span,#lobby #roleNav span,#lobby #kitNav span{font-size:min(7.6cqw,2.1vw);white-space:nowrap;letter-spacing:-.04em;padding:0}
+#lobby #deploy span{font-size:min(7.3cqw,1.8vw)}
+#lobby #deploy[aria-label="Отменить готовность"] span{font-size:5.2cqw}
+#lobby #deploy canvas,#lobby #roleNav canvas,#lobby #kitNav canvas{width:100%;height:auto;max-height:6vh;object-fit:contain}
+#lobby #catalog{right:calc(4.7vw + clamp(40px,3.8vw,60px) + 16px);background:#8c1295}
+#lobby #catalog:hover{background:#ff228d}
+#modal[data-pane=identity] .dialog{width:min(92vw,650px);background:repeating-linear-gradient(130deg,#ffffff06 0 1px,transparent 1px 5px),linear-gradient(108deg,#421362,#120820 52%);border-left:6px solid #fb1483}
+.identity{display:grid;grid-template-columns:40% 1fr;gap:6%;align-items:center;padding:1vh 8px 2vh}
+.identity figure{margin:0;display:grid;justify-items:center;position:relative;background:radial-gradient(ellipse,#ad24b9,#39065b 57%,transparent 68%)}
+.identity canvas{display:block;width:100%;max-height:43vh;object-fit:contain;touch-action:none;cursor:grab}
+.identity figcaption,.identity label,#modal[data-pane=catalog] h3{font:italic 1000 clamp(16px,1.5vw,24px) var(--display);text-transform:uppercase;color:#fff}
+.identity figcaption{font-size:17px;padding:5px 16px;transform:skew(-10deg) rotate(-3deg);background:#10021a;box-shadow:-4px 4px #ff1386}
+.identity label{min-width:0;display:grid;gap:14px}
+#modal .identity input{width:100%;min-width:0;border:2px solid #c089ff;box-shadow:4px 4px #8a2be2;padding:14px;font:800 19px var(--display)}
+.identity input:focus{outline:2px solid #ff208e;outline-offset:3px}
+#modal[data-pane=identity] button,#modal[data-pane=catalog] button{transform:skewX(-7deg);border-radius:0;text-transform:uppercase;font:italic 900 15px var(--display)}
+#modal[data-pane=catalog] .dialog{width:min(88vw,850px)}
+#modal[data-pane=catalog] nav{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:9px 5px 18px}
+#modal[data-pane=catalog] nav button{display:grid;gap:5px;justify-items:center;border:1px solid #9a55dc;background:#160925;color:white;font-size:clamp(11px,1.15vw,16px)}
+#modal[data-pane=catalog] nav canvas{width:35px;height:35px}
+#modal[data-pane=catalog] nav button:is([aria-pressed=true],:hover){background:linear-gradient(113deg,#7225ed,#ff1176);border-color:white}
+#modal[data-pane=catalog] #modalText section{max-height:40vh;overflow:auto;scrollbar-color:#fd298f #150826;padding-right:10px;line-height:1.45}
+#modal[data-pane=catalog] h3{margin:2px 0 4px;color:#ff70bb}
+#modal[data-pane=catalog] small{display:block;margin:7px 0;font-weight:800;color:#ddadff}
+
+#modal[data-pane=catalog] #modalText{max-height:none;overflow:visible}

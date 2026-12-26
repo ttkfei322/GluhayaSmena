@@ -3117,9 +3117,10 @@
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
     gl.activeTexture(gl.TEXTURE0);
+    const eclipse=gl.getUniformLocation(finish,"uEclipse");
     let frameW=0,frameH=0,inkLevel=1;
-    function finishScene(w,h,portrait=false){
-      if(inkLevel<=0)return;
+    function finishScene(w,h,portrait=false,shadow=0){
+      if(inkLevel<=0&&shadow<=0)return;
       gl.activeTexture(gl.TEXTURE3);
       if(frameW!==w||frameH!==h){
         frameW=w;frameH=h;
@@ -3129,7 +3130,7 @@
       gl.activeTexture(gl.TEXTURE0);
       gl.useProgram(finish);gl.disable(gl.DEPTH_TEST);
       const width=portrait?Math.max(.66,Math.min(1.7,h/425)):Math.min(2.4,Math.max(1.15,h/520));
-      gl.uniform1f(ink,inkLevel);gl.uniform2f(pixel,width/w,width/h);
+      gl.uniform1f(eclipse,shadow);gl.uniform1f(ink,inkLevel);gl.uniform2f(pixel,width/w,width/h);
       gl.bindBuffer(gl.ARRAY_BUFFER,skyBuffer);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
       gl.drawArrays(gl.TRIANGLES,0,3);
       gl.enable(gl.DEPTH_TEST);gl.useProgram(program);
@@ -3217,10 +3218,10 @@
       gl.vertexAttribPointer(attrs[5],2,gl.FLOAT,false,stride,48);
       gl.drawArrays(gl.TRIANGLES,0,count/vertexSize);
     }
-    function setDisplay(picture,sky){
+    function setDisplay(picture,sky,shadow=0){
       const brightness=picture?.brightness??1,gamma=picture?.gamma??1;
       inkLevel=picture?.ink??1;
-      gl.uniform4f(uniform.uExposure,brightness,gamma,picture?.grade??1,inkLevel);
+      gl.uniform4f(uniform.uExposure,brightness,gamma,picture?.grade??1,Math.max(inkLevel,shadow));
       gl.clearColor(...sky.map(value=>Math.min(1,(value*brightness)**(1/gamma))),1);
     }
     let orbit=null,flashTarget=null;
@@ -3339,7 +3340,10 @@
       if(!player?.id)orbit=null;
       camera=getCamera(eye,target,w/h);
       gl.viewport(0,0,w,h);
-      setDisplay(picture,round.terrain.map==="west"?[.263,.172,.137]:round.terrain.house?[.123,.157,.147]:[.106,.151,.170]);
+      const wave=round.rifts?.at(-1);
+      const shadow=wave&&player&&!round.result?Math.max(Math.min(1,(wave.end-wave.length)/14)*.72,
+        Math.max(0,1-(round.time-wave.at)/2)):0;
+      setDisplay(picture,round.terrain.map==="west"?[.263,.172,.137]:round.terrain.house?[.123,.157,.147]:[.106,.151,.170],shadow);
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       gl.uniformMatrix4fv(uniform.uView,false,camera.view);
       gl.uniformMatrix4fv(uniform.uProj,false,camera.proj);
@@ -3414,7 +3418,7 @@
       gl.bindBuffer(gl.ARRAY_BUFFER,dynamicBuffer);gl.bufferData(gl.ARRAY_BUFFER,state.values,gl.DYNAMIC_DRAW);
       draw(dynamicBuffer,state.length);
       drawSky(camera,picture,time,environment);
-      finishScene(w,h);
+      finishScene(w,h,false,shadow);
       if(round.trails.length||round.players.length){
         const marks=markMesh;marks.reset();groundMarks(marks,round,eye);
         relaySparks(marks,round,camera);
@@ -3488,6 +3492,26 @@
         }
         gl.blendColor(0,0,0,.87);gl.bufferData(gl.ARRAY_BUFFER,m.values,gl.DYNAMIC_DRAW);draw(markBuffer,m.length);
         gl.depthMask(true);gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.uniform1f(uniform.uAura,0);
+      }
+      if(viewerId===0&&player?.id===0&&!film&&(player.carry!=null||player.pickup)){
+        const m=markMesh,terrain=round.terrain;
+        m.reset();
+        for(const post of terrain.posts){
+          const {x,z}=post,y=fixtureHeight(terrain,post),white=[1,1,1];
+          if(Math.hypot(player.x-x,player.z-z,ShiftEngine.floorY(terrain,player)-y)>20)continue;
+          for(const d of [-1,1]){
+            m.box(x+d*.69,y+1.23,z,.19,2.24,1.31,white);
+            m.box(x,y+1.20+1.12*d,z,1.66,.19,1.53,white);
+          }
+          for(let i=-2;i<=2;i++)m.box(x+.21*i,y+1.19,z+.55,.045,2.1,.07,white);
+        }
+        if(m.length){
+          gl.uniform1f(uniform.uAura,3);gl.disable(gl.DEPTH_TEST);gl.depthMask(false);
+          gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA,gl.ZERO,gl.ONE);
+          gl.blendColor(0,0,0,.68);gl.bindBuffer(gl.ARRAY_BUFFER,markBuffer);
+          gl.bufferData(gl.ARRAY_BUFFER,m.values,gl.DYNAMIC_DRAW);draw(markBuffer,m.length);
+          gl.disable(gl.BLEND);gl.depthMask(true);gl.enable(gl.DEPTH_TEST);gl.uniform1f(uniform.uAura,0);
+        }
       }
       if(player?.id===viewerId){
         const E=ShiftEngine,aid=viewerId>0&&E.has(player,"aid"),vigilance=viewerId>0&&E.has(player,"vigilance");

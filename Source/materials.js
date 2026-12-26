@@ -8,7 +8,7 @@
     precision mediump float;
     uniform sampler2D uFrame;
     uniform vec2 uPixel;
-    uniform float uInk;
+    uniform float uInk,uEclipse;
     varying vec2 vScreen;
     void main(){
       vec2 uv=.5+.5*vScreen;
@@ -29,7 +29,13 @@
       col+=max(bright-.74,vec3(0.))*.19;
       float brightCue=smoothstep(.60,.95,max(c.r,max(c.g,c.b)));
       float strength=max(.78*line,.41*outside)*(1.-.78*brightCue);
-      col=mix(col,vec3(.012,.014,.032),min(.965,strength*uInk));
+      vec3 normal=mix(col,vec3(.012,.014,.032),min(.965,strength*uInk));
+      float luma=dot(col,vec3(.2126,.7152,.0722));
+      vec3 dark=vec3(luma)*vec3(.42,.36,.39);
+      float scar=smoothstep(.15,.55,col.r-max(col.g,col.b));
+      dark=mix(dark,vec3(col.r,.012,.034),scar);
+      dark=mix(dark,vec3(1.,.017,.06),smoothstep(.085,.91,max(line,.67*outside)));
+      col=mix(normal,dark,uEclipse);
       float vignette=smoothstep(.29,1.78,dot(vScreen,vScreen));
       col*=1.-.26*vignette;
       gl_FragColor=vec4(col,1.);

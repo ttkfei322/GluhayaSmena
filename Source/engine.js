@@ -115,7 +115,7 @@
     killer=lobbySettings({killer}).killer;
     const {spawn,relays,pallets,gates,windows}=terrain;
     const heroes=heroesFor(profiles),hunterUpgrade=profile(profiles[0]).upgrades[killer];
-    const round={time:0,isolations:0,killerRevealed:false,seed:terrain.seed,map:terrain.map,terrain,killer,rifts:[],scars:[],rockets:[],rocketSequence:0,webAreas:[],webThreads:[],breaches:[],floorHoles:[],players:names.map((name,id)=>{
+    const round={time:0,soundtrack:1+Math.floor(Math.random()*4),isolations:0,killerRevealed:false,seed:terrain.seed,map:terrain.map,terrain,killer,rifts:[],scars:[],rockets:[],rocketSequence:0,webAreas:[],webThreads:[],breaches:[],floorHoles:[],players:names.map((name,id)=>{
       const selected=profile(profiles[id]);
       const hero=heroes[id];
       return {name:selected.nickname||(id?names[hero+1]:hunterName(killer)),hero,id,killer:id?null:killer,color:colors[id?hero+1:0],bot:!humans.includes(id),
@@ -159,20 +159,27 @@
     const openings=deck&&p.level?deckOpenings(round):[];
     for(let i=1;i<=Math.ceil(range/.12);i++){
       const distance=Math.min(i*.12,range),x=p.x+dx*distance,z=p.z+dz*distance;
-      if(!clearAt(x,z,solid)||!heightStep(terrain,p,x,z))break;
+      if(!clearAt(x,z,solid)||!heightStep(terrain,p,x,z,round))break;
       if(openings.some(gap=>inside(x,z,gap,.22)))break;
       if(deck&&p.level&&(x<deck.x0+.3||x>deck.x1-.3||z<deck.z0+.3||z>deck.z1-.3))break;
       end.x=x;end.z=z;
     }
     return end;
   }
-  const skillLift=p=>p.perkTravel?.kind==='sky'?Math.sin(Math.PI*p.perkTravel.elapsed/p.perkTravel.duration)*2.1:p.blade?.lift??0;
+  const skillLift=p=>p.perkTravel?.kind==='sky'?(p.perkTravel.limit??2.1)*Math.sin(Math.PI*p.perkTravel.elapsed/p.perkTravel.duration):p.blade?.lift??0;
   function startSkill(round,p,kind,yaw){
     const end=skillLanding(round,p,yaw,kind==='sky'?12:4);
     if(dist(p,end)<.4)return;
     const duration=kind==='sky'?.6:.28;
     p.perk.used=true;p.perk.aiming=false;p.pulseCharge=0;p.chargeMode='';p.action='';p.amount=0;
     p.perkTravel={kind,elapsed:0,duration,x:p.x,z:p.z,tx:end.x,tz:end.z};
+    if(kind==="sky"){
+      // Fit the whole arc before takeoff, including a doorway halfway through the leap.
+      let limit=2.1;
+      const n=Math.ceil(dist(p,end)/.12);
+      for(let i=0;i<=n;++i)limit=Math.min(limit,skyLimit(round,{...p,x:p.x+(end.x-p.x)*i/n,z:p.z+(end.z-p.z)*i/n}));
+      p.perkTravel.limit=limit;
+    }
     if(kind==='lastChance')p.perk.immuneUntil=round.time+duration;
   }
   function advanceSkill(round,p,dt,solid){
@@ -182,6 +189,7 @@
     const tx=travel.x+(travel.tx-travel.x)*t,tz=travel.z+(travel.tz-travel.z)*t;
     p.moved=move(p,tx-p.x,tz-p.z,solid,round.terrain,round);
     updateElevation(round,p,dt);
+    if(travel.kind==="sky")travel.limit=Math.min(travel.limit,skyLimit(round,p));
     if(t<1&&!p.fall&&!p.stun)return;
     if(travel.kind==='lastChance')p.perk.immuneUntil=round.time;
     p.perkTravel=null;
@@ -310,8 +318,13 @@
       if(p.stair===null||p.stair===undefined)p.level=support>house.lift/2?1:0;
       p.stair=tread.index;
     }else{
-      p.stair=null;p.level=deck?1:0;
+      const changed=p.level!==(deck?1:0);p.stair=null;p.level=deck?1:0;
+      if(changed)leaveFixture(round,p);
     }
+  }
+  function fixtureBoxes(terrain){
+      return terrain.relays.map(o=>({...o,...config.relayBase,h:1.55,kind:"relay",fixture:o}))
+        .concat(terrain.posts.map(o=>({...o,w:1.70,d:1.64,h:2.44,kind:"cell",fixture:o})));
   }
   const obstacleCache=new WeakMap();
   function obstacles(round,level=0){
@@ -323,7 +336,8 @@
     if(cached?.mask!==mask||cached.geometry!==geometry){
       const {windows,pallets}=terrain;
       cached={mask,geometry};
-      const all=geometry.solid.concat(windows,pallets.filter((_,i)=>mask&(1<<i)));
+      const fixtures=fixtureBoxes(terrain);
+      const all=geometry.solid.concat(windows,pallets.filter((_,i)=>mask&(1<<i)),fixtures);
       cached.levels=deckOf(terrain)?[0,1].map(level=>all.filter(o=>o.level===null||floorLevel(o)===level)):[all,all];
       obstacleCache.set(terrain,cached);
     }
@@ -337,7 +351,7 @@
     const steps=Math.ceil(dist(a,b)/.28);
     for(let i=1;i<steps;i++){
       const t=i/steps,x=a.x+(b.x-a.x)*t,z=a.z+(b.z-a.z)*t;
-      if(solid.some(o=>o!==ignore&&inside(x,z,o,r)))return false;
+      if(solid.some(o=>o!==ignore&&(!o.fixture||o.fixture!==ignore)&&inside(x,z,o,r)))return false;
     }
     return true;
   }
@@ -440,7 +454,7 @@
       dist(p,round.hatch)<1.53&&line(p,round.hatch,solid))
       return p.id?{type:"hatchExit",i:0,label:"Сбежать через люк",hold:0}:{type:"shutHatch",i:0,label:"Закрыть люк",hold:.85};
     if(!mobile(p)||droppingPallet(round,p)||p.stun>0||p.vault||p.perkTravel||p.mother?.perch||p.mother?.flight||p.mother?.charge>0||p.blade?.aim||p.blade?.lift||p.blade?.mode==="pull"||p.wipeUntil>round.time||p.pulseCharge>0||p.fall>0)return null;
-    const at=(items,range,filter=()=>true)=>nearest(p,items,range,(e,i)=>filter(e,i)&&sameLevel(p,e)&&line(p,e,solid,e));
+    const at=(items,range,filter=()=>true)=>nearest(p,items,range,(e,i)=>filter(e,i)&&sameLevel(p,e)&&line(p,e,solid,e.status==="held"?posts[e.post]:e));
     const action=(item,type,label,hold=0)=>item&&({i:item.i,type,label,hold});
     if(p.id===0){
       if(p.carry!==null)return action(at(posts,2.2,(_,i)=>!round.players.some(a=>a.status==="held"&&a.post===i)),"hold","Запереть пленника",.45);
@@ -488,7 +502,21 @@
     Object.assign(p,{status:"down",hp:0,gesture:null,crouch:0,bleed:config.bleedTime,aid:0,action:"",amount:0,vault:null});
     event(round,"down",{a:p.id});
   }
-  function free(round,p){
+  function leaveFixture(round,p,helper){
+    const solid=obstacles(round,floorLevel(p)),block=solid.find(o=>o.fixture&&inside(p.x,p.z,o,.32));
+    if(!block)return;
+    const start=helper?Math.atan2(helper.x-block.x,helper.z-block.z):Math.PI;
+    for(let i=0;i<32;i++){
+      const a=start+Math.ceil(i/2)*(i%2?1:-1)*Math.PI/16,dx=Math.sin(a),dz=Math.cos(a);
+      const d=Math.min((block.w/2+.38)/Math.abs(dx),(block.d/2+.38)/Math.abs(dz));
+      const x=block.x+d*dx,z=block.z+d*dz;
+      if(!clearAt(x,z,solid)||p.level&&!houseDeck(round,x,z)||!line(block,{x,z},solid,block.fixture,.28))continue;
+      p.x=x;p.z=z;return;
+    }
+    if(helper){p.x=helper.x;p.z=helper.z;}
+  }
+  function free(round,p,helper){
+    if(p.status==="held")leaveFixture(round,p,helper);
     Object.assign(p,{status:"up",hp:1,detention:0,post:null,aid:0,invulnerable:4.5});
     event(round,"rescue",{a:p.id});
   }
@@ -734,7 +762,7 @@
   }
   function shotGeometry(round){
     const {windows,pallets}=round.terrain;
-    return wallFragments(round).draw.concat(windows,pallets.filter((_,i)=>round.pallets[i]==="fallen"));
+    return wallFragments(round).draw.concat(fixtureBoxes(round.terrain),windows,pallets.filter((_,i)=>round.pallets[i]==="fallen"));
   }
   function shotContact(round,a,b,survivors,ignoreWall=null,geometry=null){
     let contact=Infinity,wallHit=null,victimHit=null,kind="";
@@ -983,16 +1011,21 @@
   }
   function motherTarget(round,p,yaw,pitch){
     if(!p.mother||p.mother.flight||p.carry!==null||!p.mother.perch&&p.mother.readyAt>round.time)return null;
-    const cfg=config.mother,walls=visibilityVolumes(round),perch=p.mother.perch;
+    const cfg=config.mother,walls=visibilityVolumes(round).concat(fixtureBoxes(round.terrain)),perch=p.mother.perch;
     const start={x:p.x,y:floorY(round.terrain,p),z:p.z};
     const aim={...start,y:start.y+cfg.eye},vec=shotVec(yaw,pitch);
     if(!perch){
       const ray={x:aim.x+vec.dx*cfg.wallRange,y:aim.y+vec.dy*cfg.wallRange,z:aim.z+vec.dz*cfg.wallRange};
       const hit=geometryContact(round,aim,ray,walls);
-      if(!hit?.wall||!["wall","boundary","lintel"].includes(hit.wall.kind))return null;
+      if(!hit?.wall||!["wall","boundary","lintel","tank","machine","cactus","boulder","tree","crate","barrel","wagon","hedge","rock"].includes(hit.wall.kind))return null;
       const {wall,x,z,y,base}=hit;
       const edgeX=Math.abs(Math.abs(x-wall.x)-wall.w/2),edgeZ=Math.abs(Math.abs(z-wall.z)-wall.d/2);
-      if(Math.min(edgeX,edgeZ)>.04)return null;
+      if(Math.min(edgeX,edgeZ)>.04){
+        // Aiming down onto the top of a low prop lands the spider on its lid.
+        if(Math.abs(y-base-wall.h)>.04||!["tank","machine","boulder","crate","barrel","wagon","rock"].includes(wall.kind))return null;
+        const end={x,z,y,level:wall.level??0,nx:-Math.sin(yaw),nz:-Math.cos(yaw),hitY:y,hitX:x,hitZ:z,mode:"climb"};
+        return motherPath(round,start,end,.35,walls)?end:null;
+      }
       const nx=edgeX<edgeZ?Math.sign(x-wall.x):0,nz=nx?0:Math.sign(z-wall.z);
       const end={x:x+nx*.56,z:z+nz*.56,y:clamp(y-.46,base+.14,base+wall.h-.10),
         level:wall.level??p.level,nx,nz,hitY:y,hitX:x,hitZ:z,mode:"climb"};
@@ -1338,7 +1371,7 @@
         event(round,"hold",{a:captive.id});
       }
     }
-    if(type==="rescue")free(round,target);
+    if(type==="rescue")free(round,target,p);
     if(type==="shutHatch"&&round.hatch?.open){
       Object.assign(round.hatch,{open:false,closedAt:round.time});
       power(round);event(round,"hatchClosed");p.action="";p.amount=0;
@@ -1669,6 +1702,19 @@
     }
     if(!target)return input;
     const original=target;
+    // Seek a clear working position at the rim, not the blocked centre of a machine.
+    const fixture=original.status==="held"?round.terrain.posts[original.post]:original;
+    const approachingFixture=sameLevel(p,fixture)&&solid.some(o=>o.fixture===fixture);
+    if(approachingFixture){
+      const bearing=Math.atan2(p.x-fixture.x,p.z-fixture.z);
+      let best=Infinity;
+      for(let j=0;j<12;j++){
+        const a=bearing+Math.PI*j/6,q={x:fixture.x+1.56*Math.sin(a),z:fixture.z+1.56*Math.cos(a),level:p.level};
+        if(!clearAt(q.x,q.z,solid,.35)||!line(q,fixture,solid,fixture)||p.level&&!houseDeck(round,q.x,q.z))continue;
+        const score=dist(p,q)+(line(p,q,solid,null,.32)?0:4);
+        if(score<best){best=score;target=q;}
+      }
+    }
     let changingFloor=false,crossing=false;
     if(deckOf(round.terrain)&&(!sameLevel(p,target)||p.stair!==null)){
       const stairs=deckOf(round.terrain).stairs,upper=floorLevel(p)===1;
@@ -1721,7 +1767,7 @@
       }
     }
     input.yaw=Math.atan2(waypoint.x-p.x,waypoint.z-p.z);
-    input.move=close(p,target,.58)?0:1;
+    input.move=close(p,target,approachingFixture?.09:.58)?0:1;
     if(danger&&escape?.slot?.type==="drop"&&input.move===0&&dist(hunter,escape.slot.slot)>8){
       p.escapePlan=null;input.move=1;input.yaw=Math.atan2(p.x-hunter.x,p.z-hunter.z);
       if(escapeMargin(round,p,{x:p.x+Math.sin(input.yaw),z:p.z+Math.cos(input.yaw)})<1.6){
@@ -1817,7 +1863,7 @@
     });
   }
   // Test the whole helmet footprint against the underside of each solid slab.
-  function princeLift(r,h){
+  function headroom(r,h,height){
     const deck=deckOf(r.terrain);
     if(!deck)return 4;
     const floor=floorY(r.terrain,h),pad=.34;
@@ -1829,7 +1875,18 @@
       const tread=stairSurface(deck,h.x,h.z);
       if(tread&&tread.height>floor+1.93)top=Math.min(top,tread.height-.17);
     }
-    return clamp(top-floor-2.81,0,4);
+    return clamp(top-floor-height,0,4);
+  }
+  function princeLift(r,h){return headroom(r,h,2.81);}
+  function skyLimit(r,p){
+    return Math.min(2.1,headroom(r,p,({thing:2.52,prototype:2.62,mother:2.18,prince:2.81})[p.killer]??2.81));
+  }
+  function wrathEffect(round){
+    const h=round.players[0],s=h.blade;
+    if(!s||round.result)return 0;
+    if(s.mode==="slam"||h.chargeMode==="wrath")return 1;
+    const last=round.rifts?.at(-1);
+    return last?clamp(1-(round.time-last.at)/2,0,1):0;
   }
   function markLanding(r,h,s){
     if(h.upgrade!=="motherLetter")return;
@@ -2109,6 +2166,7 @@
       if(p.item)p.item.mode="";
       if(p.fall>0){
         if(p.blade){p.blade.aim=0;p.blade.queued=false;}
+        p.chargeMode="";p.pulseCharge=0;
         p.executionCharge=0;p.executionTarget=null;
         updateWeb(round,p,null,dt,true);
         if(p.mother){p.mother.telegraph=null;p.mother.charge=0;}
@@ -2326,11 +2384,11 @@
       aimRelease:Math.floor(number("aimRelease",0,1e8)),recallPress:Math.floor(number("recallPress",0,1e8)),crouch:raw?.crouch===true,gesture:Math.floor(number("gesture",0,4)),gestureSeq:Math.floor(number("gestureSeq",0,1e8)),walk:raw?.walk===true||raw?.crouch===true};
   }
   function view(round){
-    return {time:round.time,rifts:round.rifts,scars:round.scars,execution:round.execution,isolations:round.isolations,killerRevealed:round.killerRevealed,seed:round.seed,map:round.map,killer:round.killer,webAreas:round.webAreas,webThreads:round.webThreads,rockets:round.rockets,breaches:round.breaches,floorHoles:round.floorHoles,players:round.players.map(({input,route,routeKey,plan,botMotion,botAction,botClimb,escapePlan,failedGoal,lastObstacle,heldUse,lastSeen,memoryTime,patrol,stepDistance,leftFoot,nextBlood,threadStart,attackVictims,strikePress,confirmPress,aimRelease,invulnerable,aid,noise,dash,...p})=>p),
+    return {time:round.time,soundtrack:round.soundtrack,rifts:round.rifts,scars:round.scars,execution:round.execution,isolations:round.isolations,killerRevealed:round.killerRevealed,seed:round.seed,map:round.map,killer:round.killer,webAreas:round.webAreas,webThreads:round.webThreads,rockets:round.rockets,breaches:round.breaches,floorHoles:round.floorHoles,players:round.players.map(({input,route,routeKey,plan,botMotion,botAction,botClimb,escapePlan,failedGoal,lastObstacle,heldUse,lastSeen,memoryTime,patrol,stepDistance,leftFoot,nextBlood,threadStart,attackVictims,strikePress,confirmPress,aimRelease,invulnerable,aid,noise,dash,...p})=>p),
       relays:round.relays,pallets:round.pallets,palletDrops:round.palletDrops,gates:round.gates,hatch:round.hatch,powered:round.powered,
       windowLocks:round.windowLocks,killerWindow:round.killerWindow,trails:round.trails,chaseTarget:round.chaseTarget,remaining:round.remaining,result:round.result,events:round.events.filter(item=>round.time-item.time<=config.alertLife+.25)};
   }
-  const api={config,beginMatch,princeLift,bladeLocked,bladeBusy,catchGrip,returnTarget,swordPath,riftAxis,terrorRadius,boundVictim,inRift,heartbeatStrength,names,hunters,upgrades,upgradeInfo,pulseLimit,dashLength,webZoneAt,onWebThread,items,itemContext,flashlightBeam,cameraClearance,survivorViewTarget,motherTarget,auraOccluded,visibilityVolumes,bloodRushActive,lastRushActive,innerFearActive,heroesFor,skills,has,relayBlocked,windowLockUntil,fearActive,skyReady,skillLanding,skillLift,combatAidTarget,combatAidRoute,generate,surface,floorY,deckOpenings,breachPreview,breachPreviews,profile,lobbySettings,droppingPallet,executionTarget,hunterName,hunterSpeed,wallFragments,create,step,input,view,context,predictPosition,dist,obstacles,clearAt,line,attackShape};
+  const api={config,beginMatch,wrathEffect,skyLimit,princeLift,bladeLocked,bladeBusy,catchGrip,returnTarget,swordPath,riftAxis,terrorRadius,boundVictim,inRift,heartbeatStrength,names,hunters,upgrades,upgradeInfo,pulseLimit,dashLength,webZoneAt,onWebThread,items,itemContext,flashlightBeam,cameraClearance,survivorViewTarget,motherTarget,auraOccluded,visibilityVolumes,bloodRushActive,lastRushActive,innerFearActive,heroesFor,skills,has,relayBlocked,windowLockUntil,fearActive,skyReady,skillLanding,skillLift,combatAidTarget,combatAidRoute,generate,surface,floorY,deckOpenings,breachPreview,breachPreviews,profile,lobbySettings,droppingPallet,executionTarget,hunterName,hunterSpeed,wallFragments,create,step,input,view,context,predictPosition,dist,obstacles,clearAt,line,attackShape};
   if(typeof module==="object"&&module.exports)module.exports=api;
   else root.ShiftEngine=api;
 })(globalThis);

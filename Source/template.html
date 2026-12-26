@@ -100,7 +100,7 @@ h1{font-size:clamp(62px,9vw,132px);letter-spacing:-.085em;line-height:.83;margin
       <button class="menu-item" id="onlineToggle" aria-expanded="false"><span>Лобби</span></button>
     </nav>
     <button id="stageBack" class="flat" hidden>← Назад</button>
-    <div id="stageTrail" hidden></div>
+
     <nav class="primary-nav" id="roleNav" hidden aria-label="Выбор роли">
       <button class="menu-item" id="crew"><span>За выжившего</span></button>
       <button class="menu-item" id="hunter"><span>За убийцу</span></button>
@@ -141,7 +141,8 @@ h1{font-size:clamp(62px,9vw,132px);letter-spacing:-.085em;line-height:.83;margin
     <canvas id="stageCanvas" aria-label="Трёхмерная модель вашего персонажа"></canvas>
     <figcaption><strong id="stageName"></strong><small id="stageRole"></small></figcaption>
   </figure>
-  <button class="icon-button top-profile" id="profileButton" title="Выбор персонажа" aria-label="Выбор персонажа"></button>
+  <button class="icon-button top-profile" id="catalog" title="Контроллеры и способности" aria-label="Контроллеры и способности" hidden></button>
+  <button class="icon-button top-profile" id="profileButton" title="Профиль" aria-label="Профиль"></button>
   <div class="utility-nav" aria-label="Параметры игры">
     <button class="icon-button" id="guideButton" title="Гайд" aria-label="Гайд"></button>
     <button class="icon-button" id="settingsButton" title="Настройки" aria-label="Настройки"></button>

@@ -24,7 +24,7 @@
     if(!sound)return;
     const Context=window.AudioContext||window.webkitAudioContext;
     if(!Context)return;
-    if(!audio){audio=new Context();soundscape=new ShiftSoundscape(audio);soundscape.volume(volume,true);}
+    if(!audio){audio=new Context();soundscape=new ShiftSoundscape(audio);soundscape.volume(volume,true);soundscape.prepareTheme("powers");soundscape.prepareTheme("campfire");}
     if(audio.state==="suspended")audio.resume().catch(()=>{});
   }
   let recallPress=0,usePress=0,strikePress=0,confirmPress=0,aimRelease=0,skillPress=0,skillRelease=0,showShapes=false;
@@ -36,7 +36,7 @@
       "Гнев тьмы. После четырёх попаданий броском ПКМ поднимает Принца на 4 м или до потолка. ЛКМ обрушивает меч на землю. При ударе возникает раскол шириной 3 м со скоростью 35 м/с. Вы неподвижны 1 с, затем разгоняетесь 2 с. Фронт сбивает с ног сквозь стены и этажи. След раскрывает ауры до конца матча."
     ]},thing:{title:"Импульс",lines:["Нечто рывком преодолевает до 13,2 м. Если первый рывок прошёл без попадания, в течение 1,5 с можно подготовить второй рывок на 8 м.","На пути импульса Нечто перескакивает через окно или ломает сброшенную паллету. Попадание завершает серию. Перезарядка 10 с."]},
     prototype:{title:"Ракетница",lines:["Прототип за 0,8 с поднимает ракетницу. Снаряд летит со скоростью 60 м/с и ранит цель. Откат 8 с. При попадании по выжившему Прототип 1,8 с встряхивает ствол и движется на 60% медленнее.","Каждая отправка в изолятор даёт пробивной заряд. Он проделывает проход во внутренней стене или перекрытии. Пол под реле укреплён."]},
-    mother:{title:"Паучий прыжок",lines:["Мать цепляется за стену в пределах 15 м. Удерживайте подготовку 1 секунду и подтвердите прыжок. При подготовке скорость 3,8 м/с.","На стене Мать остаётся на месте. Наведитесь на землю в радиусе 18 м, подготовьте спрыгивание за 0,3 с и подтвердите. Полёт длится 0,5 с. Выжившие видят зону приземления. В радиусе 3 м Мать ранит и опутывает паутиной. Откат 6 с. Если прыжок нанёс урон, Мать 1,8 с протирает клешни и движется на 60% медленнее.","Паутина замедляет на 5% и выдаёт тихим стрекотом. Выживший может снять её, удерживая кнопку атаки 5 секунд. При этом скорость составляет 3,7 м/с. Взаимодействия сбрасывают прогресс."]}};
+    mother:{title:"Паучий прыжок",lines:["Мать цепляется за стены, деревья, кактусы, камни и другие крупные предметы в пределах 15 м. Удерживайте подготовку 1 секунду и подтвердите прыжок. При подготовке скорость 3,8 м/с.","На стене Мать остаётся на месте. Наведитесь на землю в радиусе 18 м, подготовьте спрыгивание за 0,3 с и подтвердите. Полёт длится 0,5 с. Выжившие видят зону приземления. В радиусе 3 м Мать ранит и опутывает паутиной. Откат 6 с. Если прыжок нанёс урон, Мать 1,8 с протирает клешни и движется на 60% медленнее.","Паутина замедляет на 5% и выдаёт тихим стрекотом. Выживший может снять её, удерживая кнопку атаки 5 секунд. При этом скорость составляет 3,7 м/с. Взаимодействия сбрасывают прогресс."]}};
   const portraitFor=kind=>kind==="prince"?-4:kind==="mother"?-3:kind==="prototype"?-2:-1;
   const fallbackMessage="Для игры требуется поддержка WebGL. Управление рассчитано на клавиатуру и мышь.";
   const stateNames={up:"В строю",down:"Сбит",held:"В изоляторе",carried:"Захвачен",out:"Выбыл",escaped:"Эвакуирован"};
@@ -135,8 +135,13 @@
   let profile=E.profile(),profileCanvas=null,profileRenderer=null,presentationRenderer=null;
   let stageYaw=-.23,stageSignature="",stageX=null;
   try{profile=E.profile(JSON.parse(localStorage.getItem(profileKey)));}catch{}
+  let lastModel=profile.hero??0;
+  try{
+    const id=JSON.parse(localStorage.getItem("shift.lastModel"));
+    if(Number.isInteger(id)&&id>=-4&&id<=3)lastModel=id;
+  }catch{}
   function profileButton(){
-    const label=profile.nickname?"Профиль · "+profile.nickname:"Выбор персонажа";
+    const label=profile.nickname?"Профиль · "+profile.nickname:"Профиль";
     $("profileButton").title=label;$("profileButton").setAttribute("aria-label",label);
   }
   let modePage="home",playingOnline=false,connecting=false,roomReady=false;
@@ -296,47 +301,27 @@
     }
   }
   function openProfile(){
-    const close=closeDialog;
     let submit;
-    dialog("Профиль",[],[["Сохранить",()=>submit(),true],["Билд",()=>openBuild(network?(network.id?"survivor":"killer"):null,openProfile),false],["Назад",close,false]]);
-    settingsBack=close;
-    const layout=document.createElement("div"),fields=document.createElement("div");
-    layout.className="profile-layout";
-    preparePortrait();
-    const hero=document.createElement("select"),name=document.createElement("input"),note=document.createElement("p");
-    const field=(title,control)=>{
-      const label=document.createElement("label"),caption=document.createElement("span");
-      caption.textContent=title;label.append(caption,control);fields.append(label);
-    };
-    heroNames.forEach((value,i)=>{
-      const option=document.createElement("option");option.value=String(i);option.textContent=value;hero.append(option);
-    });
-    hero.value=String(profile.hero??0);
-    let modelMode=0,item=profile.item;
-    const modelToggle=document.createElement("button");
-    modelToggle.className="flat";modelToggle.type="button";modelToggle.textContent="Посмотреть Нечто";
-    const drawPreview=portraitDrag(()=>modelMode===0?Number(hero.value):-modelMode);
-    hero.onchange=()=>{modelMode=0;modelToggle.textContent="Посмотреть Нечто";drawPreview();};
-    modelToggle.onclick=()=>{
-      modelMode=(modelMode+1)%5;
-      modelToggle.textContent=["Посмотреть Нечто","Посмотреть Прототипа","Посмотреть Мать","Посмотреть Принца","Вернуться к выжившему"][modelMode];
-      drawPreview();
-    };
-    name.type="text";name.maxLength=40;name.value=profile.nickname;name.placeholder="Имя персонажа";
-    note.setAttribute("role","status");
-    field("Выживший",hero);field("Ник в матче",name);if(profileRenderer)fields.append(modelToggle);fields.append(note);
-    if(profileRenderer)layout.append(profileCanvas);
-    layout.append(fields);$("modalText").append(layout,itemPicker(item,value=>{item=value;}));
-    hero.onchange();hero.focus();
+    dialog("Профиль",[],[["Сохранить",()=>submit(),true],["Назад",closeDialog,false]],"identity");
+    settingsBack=closeDialog;preparePortrait();
+    const card=document.createElement("section"),model=document.createElement("figure"),fields=document.createElement("label");
+    card.className="identity";
+    const caption=document.createElement("figcaption"),name=document.createElement("input"),note=document.createElement("p");
+    caption.textContent=lastModel<0?E.hunterName(Object.keys(E.hunters).find(k=>portraitFor(k)===lastModel)):heroNames[lastModel];
+    if(profileRenderer)model.append(profileCanvas);
+    model.append(caption);fields.append("Ник в матче",name,note);
+    name.type="text";name.maxLength=20;name.value=profile.nickname;name.placeholder="Имя персонажа";
+    note.setAttribute("role","status");card.append(model,fields);$("modalText").append(card);
+    if(profileRenderer)portraitDrag(()=>lastModel,true)();
+    name.focus();name.select();
+    const save=$("modalButtons").querySelector("button");
     submit=async()=>{
-      const next=E.profile({...profile,hero:Number(hero.value),nickname:name.value,item});
-      const save=$("modalButtons").querySelector("button");
+      if(save.disabled)return;
       save.disabled=true;
-      try{
-        await saveProfile(next);close();
-      }catch(error){note.textContent=error.message;save.disabled=false;}
+      try{await saveProfile(E.profile({...profile,nickname:name.value}));closeDialog();}
+      catch(error){note.textContent=error.message;save.disabled=false;}
     };
-    name.onkeydown=event=>{if(event.key==="Enter"&&!$("modalButtons").querySelector("button").disabled)submit();};
+    name.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();submit();}};
   }
   function refreshFullscreenLabel(){
     const button=$("fullscreenSetting");
@@ -345,10 +330,11 @@
   document.addEventListener("fullscreenchange",refreshFullscreenLabel);
   if(desktop){
     desktop.addEventListener("message",event=>{
+      if(/^shift:last:(?:-[1-4]|[0-3])$/.test(event.data))lastModel=Number(event.data.split(":")[2]);
       if(!["shift:fullscreen:on","shift:fullscreen:off"].includes(event.data))return;
       nativeFullscreen=event.data==="shift:fullscreen:on";refreshFullscreenLabel();
     });
-    desktop.postMessage("shift:fullscreen:query");
+    desktop.postMessage("shift:menu");desktop.postMessage("shift:last:query");desktop.postMessage("shift:fullscreen:query");
   }
   const comfort={scale:100,heart:true};
   try{
@@ -495,24 +481,32 @@
     try{const attempt=canvas.requestPointerLock();if(attempt?.catch)attempt.catch(()=>{});}catch{}
   }
   function openGuide(){
-    dialog("Гайд",[
-      "Риски под ником показывают число изоляций. Когда все оставшиеся выжившие заперты, контроллер сразу побеждает.",
-      "Когда остаётся один выживший, открывается люк. К нему можно доползти. Нажмите "+labelKey("use")+", чтобы сбежать. Контроллер может удерживать ту же клавишу и закрыть люк, тогда заработают шлюзы.",
-      "Выжившие запускают пять реле и открывают шлюзы. По умолчанию WASD — движение, E — действие, Shift — шаг. Tab — состав матча, Esc — сила контроллера и выход.",
-      "Короткое нажатие ЛКМ — быстрый удар. Для длинного выпада удерживайте ЛКМ и ведите цель камерой. Отпустите кнопку, чтобы завершить выпад раньше.",
-      "Нажмите "+labelKey("use")+" рядом с лежащим выжившим, чтобы поднять его за 2 с. Ослепление фонариком при подъёме или переноске освобождает пленника.",
-      "Удерживайте "+labelKey("crouch")+" для приседания. Зажмите "+labelKey("emotes")+", выберите жест мышью и отпустите. Можно продолжать движение.",
-      "Радиус террора — 32 м. У Падшего Принца — 40 м. Гул открытого люка слышен в пределах 16 м.",
-      "Падший Принц · Проклятый меч",...powers.prince.lines,
-      "Нечто. ЛКМ — выпад щупальцем, направление можно менять камерой. Удерживайте ПКМ 0,8 с и подтвердите ЛКМ. Первый импульс проносит Нечто на 13,2 м, повторный — на 8 м. После первого рывка без попадания на повтор даётся 1,5 с. Попадание завершает серию. Откат — 10 с.",
-      "Нечто перескакивает через окно и ломает сброшенную паллету на пути импульса. После серии оно замедляется на 20% на 1 с.",
-      "Прототип. ЛКМ — выпад проводами. ПКМ поднимает ракетницу за 0,8 с, ЛКМ запускает ракету со скоростью 60 м/с. Откат — 8 с. При взводе и в течение 1 с после выстрела Прототип движется на 20% медленнее. При попадании по выжившему замедление сменяется на 60% на 1,8 с.",
-      "После посадки выжившего в изолятор Прототип получает пробивную ракету. Зажмите Q и подтвердите ЛКМ. Она оставляет проход во внутренней стене или перекрытии. Пол под реле укреплён.",
-      "Мать. Зажмите ПКМ и наведитесь на стену в пределах 15 м. Когда она готова, подтвердите ЛКМ. На стене снова наведитесь, теперь на точку приземления, и подтвердите ЛКМ после подготовки. Если прыжок ранит выжившего, Мать протирает клешни и движется на 60% медленнее в течение 1,8 с. Выживший стряхивает паутину, удерживая ЛКМ пять секунд.",
-      "Когда вас несут, удерживайте E. За 16 секунд вы вырветесь.",
-      "В билде контроллера можно выбрать одно улучшение. Доступные варианты зависят от выбранного контроллера.",
-      "Выберите предмет в профиле или билде перед матчем. Удерживайте назначенную кнопку предмета (по умолчанию ПКМ). Аптечка лечит раненого рядом или вас, если рядом нет цели."
+    dialog("Как играть",[
+      "Четверо выживших запускают пять реле и открывают шлюзы. Спасайте товарищей из изоляторов, лечите раненых и сбивайте погоню у окон и паллет.",
+      "Контроллер выслеживает выживших, сбивает их с ног и запирает в изоляторах. Если все оставшиеся выжившие заперты, он побеждает.",
+      "Для последнего выжившего открывается люк. Если контроллер закроет его, питание сразу поступит на шлюзы."
     ],[["Закрыть",closeDialog,true]]);
+  }
+  function showCatalog(kind){
+    dialog("Контроллеры",[],[["Назад",closeDialog,true]],"catalog");
+    settingsBack=closeDialog;
+    const nav=document.createElement("nav"),copy=document.createElement("section");
+    const show=k=>{
+      for(const b of nav.children)b.setAttribute("aria-pressed",String(b.dataset.kind===k));
+      const title=document.createElement("h3"),stat=document.createElement("strong");
+      title.textContent=powers[k].title;
+      stat.textContent=E.hunterSpeed(k).toFixed(1).replace(".",",")+" м/с  ·  Радиус террора "+E.terrorRadius(k)+" м";
+      const keys=k==="prototype"?"ПКМ / Q → ЛКМ":k==="prince"?"ПКМ → ЛКМ  ·  Ctrl — вернуть меч":"ПКМ → ЛКМ";
+      const controls=document.createElement("small");controls.textContent=keys;
+      copy.replaceChildren(title,stat,controls,...powers[k].lines.map(line=>{
+        const p=document.createElement("p");p.textContent=line;return p;
+      }));
+      copy.scrollTop=0;
+    };
+    for(const [k,n] of Object.entries(E.hunters)){
+      const b=document.createElement("button");b.dataset.kind=k;b.append(UI.icon(k),n);b.onclick=()=>show(k);nav.append(b);
+    }
+    $("modalText").append(nav,copy);show(kind);
   }
   function begin(id,round,isLocal,lock){
     if(!renderer){
@@ -521,6 +515,9 @@
     }
     deathStart=null;$("lastLight").hidden=true;resultShown=false;lastHeartbeat=-10;$("pulseAnchor").hidden=true;
     gestureSeq=gesture=0;recallPress=0;usePress=0;strikePress=0;confirmPress=0;aimRelease=0;skillPress=0;skillRelease=0;
+    lastModel=id?round.players[id].hero:portraitFor(round.killer);
+    saveSetting("shift.lastModel",lastModel);desktop?.postMessage("shift:last:"+lastModel);
+    desktop?.postMessage("shift:match");
     playerId=id;simulation=round;local=isLocal;paused=false;watching=null;lastEvent=0;lastHud=0;lastMarkers=0;
     drawScale=1;frameMean=1/60;scaleChecked=performance.now()/1000;
     $("dispatch").replaceChildren();
@@ -623,12 +620,14 @@
   }
   function resume(){paused=false;modal.hidden=true;if(!simulation.result)captureMouse();}
   function showLobby(){
+    desktop?.postMessage("shift:menu");
     deathStart=null;$("lastLight").hidden=true;
     if(network)leaveRoom(true);
     soundscape?.stopWorld();releaseMouse();playerId=null;watching=null;simulation=preview;paused=false;previewDrawn="";
     showPage("home");lobby.hidden=false;hud.hidden=true;modal.hidden=true;$("blindEffect").hidden=true;$("executionOverlay").hidden=true;executionSeen=null;
   }
   function endGame(){
+    desktop?.postMessage("shift:menu");
     soundscape?.stop();releaseMouse();paused=true;
     const winner=simulation.result.escaped;
     const own=simulation.players[playerId];
@@ -971,15 +970,6 @@
     if(round.hatch?.open&&E.dist(origin,round.hatch)<9&&Math.abs(E.floorY(round.terrain,origin))<1.6&&
       E.line(origin,round.hatch,E.obstacles(round,0)))candidates.push({...round.hatch,y:.88,name:"ЛЮК",range:9,kind:"hatch"});
     if(round.powered)round.terrain.gates.forEach((g,i)=>candidates.push({...g,y:3.3,name:round.gates[i].open?"ВЫХОД":"ШЛЮЗ",range:62}));
-    else round.terrain.relays.forEach((r,i)=>{
-      if(!round.relays[i].online){
-        const locked=E.relayBlocked(round,i);
-        candidates.push({...r,y:2.07,name:locked?"Реле закрыто · "+Math.ceil(round.relays[i].blockedUntil-round.time)+" с":"РЕЛЕ",range:origin.id?12:26,kind:locked?"lock":undefined});
-      }
-    });
-    if(!origin.id&&origin.carry!==null)round.terrain.posts.forEach((p,i)=>{
-      if(!round.players.some(a=>a.status==="held"&&a.post===i))candidates.push({...p,y:2.70,name:"ИЗОЛЯТОР",range:31});
-    });
     round.players.forEach(p=>{
       if(!p.id||p.id===origin.id)return;
       if(origin.id&&(p.status==="held"||p.status==="down"))candidates.push({...p,y:p.status==="down"?1.05:2.63,name:p.name,range:59,kind:"warn"});
@@ -1165,6 +1155,11 @@
     const t=timestamp/1000,elapsed=Math.max(0,t-previous),dt=Math.min(.042,elapsed);previous=t;
     const audible=sound&&audio?.state==="running"&&!document.hidden;
     if(audible){
+      soundscape.submerge(playerId===null?0:E.wrathEffect(simulation));
+      if(playerId!==null){
+        soundscape.ambience="night"+(simulation.soundtrack??1);
+        soundscape.prepareTheme(soundscape.ambience);
+      }
       if(playerId!==null&&!soundscape.tracks?.has(simulation.killer))soundscape.prepareTheme(simulation.killer);
       const target=simulation.chaseTarget;
       const chased=playerId!==null&&watching===null&&!paused&&!simulation.execution&&!simulation.result&&target!=null&&(playerId===0||playerId===target);
@@ -1241,7 +1236,7 @@
         hint.hidden=!breach||paused;
         if(breach&&hint.dataset.state!==breach){
           hint.dataset.state=breach;
-          hint.textContent={open:"Поверхность можно пробить",blocked:"Эту поверхность пробить нельзя",relay:"Перекрытие под реле укреплено",motherWall:"Стена в пределах прыжка",motherDrop:"Зона приземления",motherAim:"Наведитесь на доступную поверхность",incomingDrop:"Опасная зона",none:"Наведитесь на стену или перекрытие"}[breach];
+          hint.textContent={open:"Поверхность можно пробить",blocked:"Эту поверхность пробить нельзя",relay:"Перекрытие под реле укреплено",motherWall:"Можно зацепиться",motherDrop:"Зона приземления",motherAim:"Наведитесь на доступную поверхность",incomingDrop:"Опасная зона",none:"Наведитесь на стену или перекрытие"}[breach];
         }
         if(audible&&!filming&&!opening&&!paused&&watching===null&&!simulation.result)soundscape.update(scene,focus,look.yaw);
         else soundscape?.stopWorld();
@@ -1258,10 +1253,9 @@
     modePage=page;lobby.dataset.screen=page;
     const home=page==="home",setup=page==="stage";
     $("homeNav").hidden=!home;$("roleNav").hidden=page!=="roles";$("kitNav").hidden=!setup;
-    $("stageBack").hidden=home;$("stageTrail").hidden=home;
+    $("stageBack").hidden=home;$("catalog").hidden=!setup;
     $("deploy").hidden=!setup;$("online").hidden=!setup||!playingOnline;
     $("soloPlay").hidden=true;
-    $("stageTrail").textContent=(playingOnline?"Лобби":"Игра с ботами")+(setup?(soloId?"   /   Выживший":"   /   Убийца"):"   /   Выбор роли");
     $("stageBack").textContent=network?"← Выйти из комнаты":"← Назад";
     stageYaw=-.23;stageSignature="";refreshStage();
   }
@@ -1355,6 +1349,8 @@
   $("roomBuild").onclick=()=>{if(network)openBuild(network.id?"survivor":"killer");};
   $("settingsButton").onclick=()=>openSettings(()=>{settingsBack=null;modal.hidden=true;});
   for(const [id,icon] of Object.entries({botMenu:"bots",onlineToggle:"online",guideButton:"guide",settingsButton:"settings",sound:"sound",desktopLan:"lan",profileButton:"profile",quitButton:"quit",isolationIcon:"isolation"}))$(id).prepend(UI.icon(icon));
+  $("catalog").append(UI.icon("prince"));
+  $("catalog").onclick=()=>showCatalog(soloId?"thing":chosenController());
   $("guideButton").onclick=openGuide;$("menuButton").onclick=menu;$("scoreButton").onclick=scoreMenu;
   $("quitButton").onclick=()=>{
     dialog("Выйти из игры?",[],[["Выйти",()=>{
@@ -1431,11 +1427,15 @@
     if(code===keysFor.skill&&keys.has(code))skillRelease++;
     if(keys.delete(code)&&network&&!local)sendInput(performance.now()/1000,input(),true);
   }
+  addEventListener("click",event=>{
+    if(event.isTrusted&&sound&&(playerId===null||!modal.hidden)&&event.target.closest?.("button,select,input[type=checkbox]"))soundscape?.menuClick();
+  },true);
   addEventListener("pointerdown",event=>{
     if(event.isTrusted&&playerId===null&&!event.target.closest?.("#sound")&&audio?.state!=="running")enableAudio();
   },true);
   addEventListener("keydown",event=>{
     if(event.isTrusted&&playerId===null&&audio?.state!=="running")enableAudio();
+    if(!event.repeat&&sound&&event.isTrusted&&(playerId===null||!modal.hidden)&&!event.target.matches?.("input[type=text]"))soundscape?.menuClick();
     if(recordBinding(event.code,event))return;
     if(simulation.execution&&!simulation.result&&["Tab","Escape"].includes(event.code)){event.preventDefault();return;}
     if(event.code==="Tab"&&playerId!==null&&!simulation.result&&!event.shiftKey&&!event.altKey&&!event.ctrlKey&&

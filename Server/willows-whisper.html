@@ -409,7 +409,6 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
 /* Role selection and the shared pre-match stage */
 #stageBack{border:0;background:#160925;color:#fceaff;box-shadow:-4px 3px #ff1386;font:italic 900 14px var(--display);text-transform:uppercase;transform:skew(-9deg);padding:9px 18px}
 #stageBack:hover{background:#a50fc9}
-#stageTrail{margin:4vh 0 2.8vh;color:#ff93cf;font:italic 1000 clamp(13px,1.3vw,20px) var(--display);letter-spacing:.035em;text-transform:uppercase;text-shadow:2px 3px #0f021e}
 #lobby[data-screen=roles] .menu-brand{margin-bottom:5vh}
 #roleNav #crew{width:96%;padding-left:6%}
 #roleNav #hunter{width:86%;padding-left:6%}
@@ -419,8 +418,6 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
 #lobby[data-screen=stage] .menu-brand{display:none}
 #lobby[data-screen=stage]{padding-top:6vh}
 #lobby[data-screen=stage] .menu-shell{width:min(42vw,550px);padding-bottom:105px}
-#lobby[data-screen=stage] #stageTrail{margin-top:7vh;margin-bottom:4vh}
-#lobby[data-screen=stage]:has(#online:not([hidden])) #stageTrail{margin:3vh 0}
 #lobby #deploy{position:fixed;bottom:6vh;left:46%;width:clamp(237px,26vw,435px);min-height:clamp(53px,8vh,84px);z-index:7;transform:translateX(-50%) rotate(-3deg);transform-origin:center;background:#fff0ff}
 #lobby #deploy:before{background:linear-gradient(108deg,#7419ee,#ee087c 83%)}
 #lobby #deploy:hover{transform:translateX(-50%) rotate(1deg) scale(1.05);background:#ffd3fa}
@@ -445,6 +442,37 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
 @media(max-height:700px){#lobby[data-screen=stage]{padding-top:3vh}#lobby #online{max-height:39vh}#lobby #kitNav .menu-item{min-height:45px}#lobby #deploy{bottom:4vh}}
 
 #lobby[data-screen=stage] .character-stage strong{font-size:clamp(19px,2.7vw,50px)}
+#lobby #roleNav,#lobby #kitNav{margin-top:clamp(23px,6vh,64px)}
+#lobby:has(#online:not([hidden])) #kitNav{margin-top:3vh}
+#lobby #deploy,#lobby #roleNav button,#lobby #kitNav button{display:grid;grid-template-columns:13% minmax(0,1fr) 8%;align-items:center;justify-content:initial;text-align:left;gap:3%;padding:0 8% 0 6%;container-type:inline-size}
+#lobby #deploy{padding:0 2.3vw 0 1.65vw}
+#lobby #deploy:after,#lobby #roleNav button:after,#lobby #kitNav button:after{content:"";position:static;display:block;width:clamp(9px,.86vw,17px);height:clamp(9px,.86vw,17px);border-style:solid;border-width:4px 4px 0 0;transform:rotate(45deg);justify-self:center}
+#lobby #deploy span,#lobby #roleNav span,#lobby #kitNav span{font-size:min(7.6cqw,2.1vw);white-space:nowrap;letter-spacing:-.04em;padding:0}
+#lobby #deploy span{font-size:min(7.3cqw,1.8vw)}
+#lobby #deploy[aria-label="Отменить готовность"] span{font-size:5.2cqw}
+#lobby #deploy canvas,#lobby #roleNav canvas,#lobby #kitNav canvas{width:100%;height:auto;max-height:6vh;object-fit:contain}
+#lobby #catalog{right:calc(4.7vw + clamp(40px,3.8vw,60px) + 16px);background:#8c1295}
+#lobby #catalog:hover{background:#ff228d}
+#modal[data-pane=identity] .dialog{width:min(92vw,650px);background:repeating-linear-gradient(130deg,#ffffff06 0 1px,transparent 1px 5px),linear-gradient(108deg,#421362,#120820 52%);border-left:6px solid #fb1483}
+.identity{display:grid;grid-template-columns:40% 1fr;gap:6%;align-items:center;padding:1vh 8px 2vh}
+.identity figure{margin:0;display:grid;justify-items:center;position:relative;background:radial-gradient(ellipse,#ad24b9,#39065b 57%,transparent 68%)}
+.identity canvas{display:block;width:100%;max-height:43vh;object-fit:contain;touch-action:none;cursor:grab}
+.identity figcaption,.identity label,#modal[data-pane=catalog] h3{font:italic 1000 clamp(16px,1.5vw,24px) var(--display);text-transform:uppercase;color:#fff}
+.identity figcaption{font-size:17px;padding:5px 16px;transform:skew(-10deg) rotate(-3deg);background:#10021a;box-shadow:-4px 4px #ff1386}
+.identity label{min-width:0;display:grid;gap:14px}
+#modal .identity input{width:100%;min-width:0;border:2px solid #c089ff;box-shadow:4px 4px #8a2be2;padding:14px;font:800 19px var(--display)}
+.identity input:focus{outline:2px solid #ff208e;outline-offset:3px}
+#modal[data-pane=identity] button,#modal[data-pane=catalog] button{transform:skewX(-7deg);border-radius:0;text-transform:uppercase;font:italic 900 15px var(--display)}
+#modal[data-pane=catalog] .dialog{width:min(88vw,850px)}
+#modal[data-pane=catalog] nav{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:9px 5px 18px}
+#modal[data-pane=catalog] nav button{display:grid;gap:5px;justify-items:center;border:1px solid #9a55dc;background:#160925;color:white;font-size:clamp(11px,1.15vw,16px)}
+#modal[data-pane=catalog] nav canvas{width:35px;height:35px}
+#modal[data-pane=catalog] nav button:is([aria-pressed=true],:hover){background:linear-gradient(113deg,#7225ed,#ff1176);border-color:white}
+#modal[data-pane=catalog] #modalText section{max-height:40vh;overflow:auto;scrollbar-color:#fd298f #150826;padding-right:10px;line-height:1.45}
+#modal[data-pane=catalog] h3{margin:2px 0 4px;color:#ff70bb}
+#modal[data-pane=catalog] small{display:block;margin:7px 0;font-weight:800;color:#ddadff}
+
+#modal[data-pane=catalog] #modalText{max-height:none;overflow:visible}
 
 /* Whisper / match cards */
 #hud{--hud-scale:1}
@@ -596,7 +624,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       <button class="menu-item" id="onlineToggle" aria-expanded="false"><span>Лобби</span></button>
     </nav>
     <button id="stageBack" class="flat" hidden>← Назад</button>
-    <div id="stageTrail" hidden></div>
+
     <nav class="primary-nav" id="roleNav" hidden aria-label="Выбор роли">
       <button class="menu-item" id="crew"><span>За выжившего</span></button>
       <button class="menu-item" id="hunter"><span>За убийцу</span></button>
@@ -637,7 +665,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     <canvas id="stageCanvas" aria-label="Трёхмерная модель вашего персонажа"></canvas>
     <figcaption><strong id="stageName"></strong><small id="stageRole"></small></figcaption>
   </figure>
-  <button class="icon-button top-profile" id="profileButton" title="Выбор персонажа" aria-label="Выбор персонажа"></button>
+  <button class="icon-button top-profile" id="catalog" title="Контроллеры и способности" aria-label="Контроллеры и способности" hidden></button>
+  <button class="icon-button top-profile" id="profileButton" title="Профиль" aria-label="Профиль"></button>
   <div class="utility-nav" aria-label="Параметры игры">
     <button class="icon-button" id="guideButton" title="Гайд" aria-label="Гайд"></button>
     <button class="icon-button" id="settingsButton" title="Настройки" aria-label="Настройки"></button>
@@ -1204,7 +1233,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     killer=lobbySettings({killer}).killer;
     const {spawn,relays,pallets,gates,windows}=terrain;
     const heroes=heroesFor(profiles),hunterUpgrade=profile(profiles[0]).upgrades[killer];
-    const round={time:0,isolations:0,killerRevealed:false,seed:terrain.seed,map:terrain.map,terrain,killer,rifts:[],scars:[],rockets:[],rocketSequence:0,webAreas:[],webThreads:[],breaches:[],floorHoles:[],players:names.map((name,id)=>{
+    const round={time:0,soundtrack:1+Math.floor(Math.random()*4),isolations:0,killerRevealed:false,seed:terrain.seed,map:terrain.map,terrain,killer,rifts:[],scars:[],rockets:[],rocketSequence:0,webAreas:[],webThreads:[],breaches:[],floorHoles:[],players:names.map((name,id)=>{
       const selected=profile(profiles[id]);
       const hero=heroes[id];
       return {name:selected.nickname||(id?names[hero+1]:hunterName(killer)),hero,id,killer:id?null:killer,color:colors[id?hero+1:0],bot:!humans.includes(id),
@@ -1248,20 +1277,27 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     const openings=deck&&p.level?deckOpenings(round):[];
     for(let i=1;i<=Math.ceil(range/.12);i++){
       const distance=Math.min(i*.12,range),x=p.x+dx*distance,z=p.z+dz*distance;
-      if(!clearAt(x,z,solid)||!heightStep(terrain,p,x,z))break;
+      if(!clearAt(x,z,solid)||!heightStep(terrain,p,x,z,round))break;
       if(openings.some(gap=>inside(x,z,gap,.22)))break;
       if(deck&&p.level&&(x<deck.x0+.3||x>deck.x1-.3||z<deck.z0+.3||z>deck.z1-.3))break;
       end.x=x;end.z=z;
     }
     return end;
   }
-  const skillLift=p=>p.perkTravel?.kind==='sky'?Math.sin(Math.PI*p.perkTravel.elapsed/p.perkTravel.duration)*2.1:p.blade?.lift??0;
+  const skillLift=p=>p.perkTravel?.kind==='sky'?(p.perkTravel.limit??2.1)*Math.sin(Math.PI*p.perkTravel.elapsed/p.perkTravel.duration):p.blade?.lift??0;
   function startSkill(round,p,kind,yaw){
     const end=skillLanding(round,p,yaw,kind==='sky'?12:4);
     if(dist(p,end)<.4)return;
     const duration=kind==='sky'?.6:.28;
     p.perk.used=true;p.perk.aiming=false;p.pulseCharge=0;p.chargeMode='';p.action='';p.amount=0;
     p.perkTravel={kind,elapsed:0,duration,x:p.x,z:p.z,tx:end.x,tz:end.z};
+    if(kind==="sky"){
+      // Fit the whole arc before takeoff, including a doorway halfway through the leap.
+      let limit=2.1;
+      const n=Math.ceil(dist(p,end)/.12);
+      for(let i=0;i<=n;++i)limit=Math.min(limit,skyLimit(round,{...p,x:p.x+(end.x-p.x)*i/n,z:p.z+(end.z-p.z)*i/n}));
+      p.perkTravel.limit=limit;
+    }
     if(kind==='lastChance')p.perk.immuneUntil=round.time+duration;
   }
   function advanceSkill(round,p,dt,solid){
@@ -1271,6 +1307,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     const tx=travel.x+(travel.tx-travel.x)*t,tz=travel.z+(travel.tz-travel.z)*t;
     p.moved=move(p,tx-p.x,tz-p.z,solid,round.terrain,round);
     updateElevation(round,p,dt);
+    if(travel.kind==="sky")travel.limit=Math.min(travel.limit,skyLimit(round,p));
     if(t<1&&!p.fall&&!p.stun)return;
     if(travel.kind==='lastChance')p.perk.immuneUntil=round.time;
     p.perkTravel=null;
@@ -1399,8 +1436,13 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       if(p.stair===null||p.stair===undefined)p.level=support>house.lift/2?1:0;
       p.stair=tread.index;
     }else{
-      p.stair=null;p.level=deck?1:0;
+      const changed=p.level!==(deck?1:0);p.stair=null;p.level=deck?1:0;
+      if(changed)leaveFixture(round,p);
     }
+  }
+  function fixtureBoxes(terrain){
+      return terrain.relays.map(o=>({...o,...config.relayBase,h:1.55,kind:"relay",fixture:o}))
+        .concat(terrain.posts.map(o=>({...o,w:1.70,d:1.64,h:2.44,kind:"cell",fixture:o})));
   }
   const obstacleCache=new WeakMap();
   function obstacles(round,level=0){
@@ -1412,7 +1454,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     if(cached?.mask!==mask||cached.geometry!==geometry){
       const {windows,pallets}=terrain;
       cached={mask,geometry};
-      const all=geometry.solid.concat(windows,pallets.filter((_,i)=>mask&(1<<i)));
+      const fixtures=fixtureBoxes(terrain);
+      const all=geometry.solid.concat(windows,pallets.filter((_,i)=>mask&(1<<i)),fixtures);
       cached.levels=deckOf(terrain)?[0,1].map(level=>all.filter(o=>o.level===null||floorLevel(o)===level)):[all,all];
       obstacleCache.set(terrain,cached);
     }
@@ -1426,7 +1469,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     const steps=Math.ceil(dist(a,b)/.28);
     for(let i=1;i<steps;i++){
       const t=i/steps,x=a.x+(b.x-a.x)*t,z=a.z+(b.z-a.z)*t;
-      if(solid.some(o=>o!==ignore&&inside(x,z,o,r)))return false;
+      if(solid.some(o=>o!==ignore&&(!o.fixture||o.fixture!==ignore)&&inside(x,z,o,r)))return false;
     }
     return true;
   }
@@ -1529,7 +1572,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       dist(p,round.hatch)<1.53&&line(p,round.hatch,solid))
       return p.id?{type:"hatchExit",i:0,label:"Сбежать через люк",hold:0}:{type:"shutHatch",i:0,label:"Закрыть люк",hold:.85};
     if(!mobile(p)||droppingPallet(round,p)||p.stun>0||p.vault||p.perkTravel||p.mother?.perch||p.mother?.flight||p.mother?.charge>0||p.blade?.aim||p.blade?.lift||p.blade?.mode==="pull"||p.wipeUntil>round.time||p.pulseCharge>0||p.fall>0)return null;
-    const at=(items,range,filter=()=>true)=>nearest(p,items,range,(e,i)=>filter(e,i)&&sameLevel(p,e)&&line(p,e,solid,e));
+    const at=(items,range,filter=()=>true)=>nearest(p,items,range,(e,i)=>filter(e,i)&&sameLevel(p,e)&&line(p,e,solid,e.status==="held"?posts[e.post]:e));
     const action=(item,type,label,hold=0)=>item&&({i:item.i,type,label,hold});
     if(p.id===0){
       if(p.carry!==null)return action(at(posts,2.2,(_,i)=>!round.players.some(a=>a.status==="held"&&a.post===i)),"hold","Запереть пленника",.45);
@@ -1577,7 +1620,21 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     Object.assign(p,{status:"down",hp:0,gesture:null,crouch:0,bleed:config.bleedTime,aid:0,action:"",amount:0,vault:null});
     event(round,"down",{a:p.id});
   }
-  function free(round,p){
+  function leaveFixture(round,p,helper){
+    const solid=obstacles(round,floorLevel(p)),block=solid.find(o=>o.fixture&&inside(p.x,p.z,o,.32));
+    if(!block)return;
+    const start=helper?Math.atan2(helper.x-block.x,helper.z-block.z):Math.PI;
+    for(let i=0;i<32;i++){
+      const a=start+Math.ceil(i/2)*(i%2?1:-1)*Math.PI/16,dx=Math.sin(a),dz=Math.cos(a);
+      const d=Math.min((block.w/2+.38)/Math.abs(dx),(block.d/2+.38)/Math.abs(dz));
+      const x=block.x+d*dx,z=block.z+d*dz;
+      if(!clearAt(x,z,solid)||p.level&&!houseDeck(round,x,z)||!line(block,{x,z},solid,block.fixture,.28))continue;
+      p.x=x;p.z=z;return;
+    }
+    if(helper){p.x=helper.x;p.z=helper.z;}
+  }
+  function free(round,p,helper){
+    if(p.status==="held")leaveFixture(round,p,helper);
     Object.assign(p,{status:"up",hp:1,detention:0,post:null,aid:0,invulnerable:4.5});
     event(round,"rescue",{a:p.id});
   }
@@ -1823,7 +1880,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
   }
   function shotGeometry(round){
     const {windows,pallets}=round.terrain;
-    return wallFragments(round).draw.concat(windows,pallets.filter((_,i)=>round.pallets[i]==="fallen"));
+    return wallFragments(round).draw.concat(fixtureBoxes(round.terrain),windows,pallets.filter((_,i)=>round.pallets[i]==="fallen"));
   }
   function shotContact(round,a,b,survivors,ignoreWall=null,geometry=null){
     let contact=Infinity,wallHit=null,victimHit=null,kind="";
@@ -2072,16 +2129,21 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
   }
   function motherTarget(round,p,yaw,pitch){
     if(!p.mother||p.mother.flight||p.carry!==null||!p.mother.perch&&p.mother.readyAt>round.time)return null;
-    const cfg=config.mother,walls=visibilityVolumes(round),perch=p.mother.perch;
+    const cfg=config.mother,walls=visibilityVolumes(round).concat(fixtureBoxes(round.terrain)),perch=p.mother.perch;
     const start={x:p.x,y:floorY(round.terrain,p),z:p.z};
     const aim={...start,y:start.y+cfg.eye},vec=shotVec(yaw,pitch);
     if(!perch){
       const ray={x:aim.x+vec.dx*cfg.wallRange,y:aim.y+vec.dy*cfg.wallRange,z:aim.z+vec.dz*cfg.wallRange};
       const hit=geometryContact(round,aim,ray,walls);
-      if(!hit?.wall||!["wall","boundary","lintel"].includes(hit.wall.kind))return null;
+      if(!hit?.wall||!["wall","boundary","lintel","tank","machine","cactus","boulder","tree","crate","barrel","wagon","hedge","rock"].includes(hit.wall.kind))return null;
       const {wall,x,z,y,base}=hit;
       const edgeX=Math.abs(Math.abs(x-wall.x)-wall.w/2),edgeZ=Math.abs(Math.abs(z-wall.z)-wall.d/2);
-      if(Math.min(edgeX,edgeZ)>.04)return null;
+      if(Math.min(edgeX,edgeZ)>.04){
+        // Aiming down onto the top of a low prop lands the spider on its lid.
+        if(Math.abs(y-base-wall.h)>.04||!["tank","machine","boulder","crate","barrel","wagon","rock"].includes(wall.kind))return null;
+        const end={x,z,y,level:wall.level??0,nx:-Math.sin(yaw),nz:-Math.cos(yaw),hitY:y,hitX:x,hitZ:z,mode:"climb"};
+        return motherPath(round,start,end,.35,walls)?end:null;
+      }
       const nx=edgeX<edgeZ?Math.sign(x-wall.x):0,nz=nx?0:Math.sign(z-wall.z);
       const end={x:x+nx*.56,z:z+nz*.56,y:clamp(y-.46,base+.14,base+wall.h-.10),
         level:wall.level??p.level,nx,nz,hitY:y,hitX:x,hitZ:z,mode:"climb"};
@@ -2427,7 +2489,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
         event(round,"hold",{a:captive.id});
       }
     }
-    if(type==="rescue")free(round,target);
+    if(type==="rescue")free(round,target,p);
     if(type==="shutHatch"&&round.hatch?.open){
       Object.assign(round.hatch,{open:false,closedAt:round.time});
       power(round);event(round,"hatchClosed");p.action="";p.amount=0;
@@ -2758,6 +2820,19 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     }
     if(!target)return input;
     const original=target;
+    // Seek a clear working position at the rim, not the blocked centre of a machine.
+    const fixture=original.status==="held"?round.terrain.posts[original.post]:original;
+    const approachingFixture=sameLevel(p,fixture)&&solid.some(o=>o.fixture===fixture);
+    if(approachingFixture){
+      const bearing=Math.atan2(p.x-fixture.x,p.z-fixture.z);
+      let best=Infinity;
+      for(let j=0;j<12;j++){
+        const a=bearing+Math.PI*j/6,q={x:fixture.x+1.56*Math.sin(a),z:fixture.z+1.56*Math.cos(a),level:p.level};
+        if(!clearAt(q.x,q.z,solid,.35)||!line(q,fixture,solid,fixture)||p.level&&!houseDeck(round,q.x,q.z))continue;
+        const score=dist(p,q)+(line(p,q,solid,null,.32)?0:4);
+        if(score<best){best=score;target=q;}
+      }
+    }
     let changingFloor=false,crossing=false;
     if(deckOf(round.terrain)&&(!sameLevel(p,target)||p.stair!==null)){
       const stairs=deckOf(round.terrain).stairs,upper=floorLevel(p)===1;
@@ -2810,7 +2885,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       }
     }
     input.yaw=Math.atan2(waypoint.x-p.x,waypoint.z-p.z);
-    input.move=close(p,target,.58)?0:1;
+    input.move=close(p,target,approachingFixture?.09:.58)?0:1;
     if(danger&&escape?.slot?.type==="drop"&&input.move===0&&dist(hunter,escape.slot.slot)>8){
       p.escapePlan=null;input.move=1;input.yaw=Math.atan2(p.x-hunter.x,p.z-hunter.z);
       if(escapeMargin(round,p,{x:p.x+Math.sin(input.yaw),z:p.z+Math.cos(input.yaw)})<1.6){
@@ -2906,7 +2981,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     });
   }
   // Test the whole helmet footprint against the underside of each solid slab.
-  function princeLift(r,h){
+  function headroom(r,h,height){
     const deck=deckOf(r.terrain);
     if(!deck)return 4;
     const floor=floorY(r.terrain,h),pad=.34;
@@ -2918,7 +2993,18 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       const tread=stairSurface(deck,h.x,h.z);
       if(tread&&tread.height>floor+1.93)top=Math.min(top,tread.height-.17);
     }
-    return clamp(top-floor-2.81,0,4);
+    return clamp(top-floor-height,0,4);
+  }
+  function princeLift(r,h){return headroom(r,h,2.81);}
+  function skyLimit(r,p){
+    return Math.min(2.1,headroom(r,p,({thing:2.52,prototype:2.62,mother:2.18,prince:2.81})[p.killer]??2.81));
+  }
+  function wrathEffect(round){
+    const h=round.players[0],s=h.blade;
+    if(!s||round.result)return 0;
+    if(s.mode==="slam"||h.chargeMode==="wrath")return 1;
+    const last=round.rifts?.at(-1);
+    return last?clamp(1-(round.time-last.at)/2,0,1):0;
   }
   function markLanding(r,h,s){
     if(h.upgrade!=="motherLetter")return;
@@ -3198,6 +3284,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       if(p.item)p.item.mode="";
       if(p.fall>0){
         if(p.blade){p.blade.aim=0;p.blade.queued=false;}
+        p.chargeMode="";p.pulseCharge=0;
         p.executionCharge=0;p.executionTarget=null;
         updateWeb(round,p,null,dt,true);
         if(p.mother){p.mother.telegraph=null;p.mother.charge=0;}
@@ -3415,11 +3502,11 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       aimRelease:Math.floor(number("aimRelease",0,1e8)),recallPress:Math.floor(number("recallPress",0,1e8)),crouch:raw?.crouch===true,gesture:Math.floor(number("gesture",0,4)),gestureSeq:Math.floor(number("gestureSeq",0,1e8)),walk:raw?.walk===true||raw?.crouch===true};
   }
   function view(round){
-    return {time:round.time,rifts:round.rifts,scars:round.scars,execution:round.execution,isolations:round.isolations,killerRevealed:round.killerRevealed,seed:round.seed,map:round.map,killer:round.killer,webAreas:round.webAreas,webThreads:round.webThreads,rockets:round.rockets,breaches:round.breaches,floorHoles:round.floorHoles,players:round.players.map(({input,route,routeKey,plan,botMotion,botAction,botClimb,escapePlan,failedGoal,lastObstacle,heldUse,lastSeen,memoryTime,patrol,stepDistance,leftFoot,nextBlood,threadStart,attackVictims,strikePress,confirmPress,aimRelease,invulnerable,aid,noise,dash,...p})=>p),
+    return {time:round.time,soundtrack:round.soundtrack,rifts:round.rifts,scars:round.scars,execution:round.execution,isolations:round.isolations,killerRevealed:round.killerRevealed,seed:round.seed,map:round.map,killer:round.killer,webAreas:round.webAreas,webThreads:round.webThreads,rockets:round.rockets,breaches:round.breaches,floorHoles:round.floorHoles,players:round.players.map(({input,route,routeKey,plan,botMotion,botAction,botClimb,escapePlan,failedGoal,lastObstacle,heldUse,lastSeen,memoryTime,patrol,stepDistance,leftFoot,nextBlood,threadStart,attackVictims,strikePress,confirmPress,aimRelease,invulnerable,aid,noise,dash,...p})=>p),
       relays:round.relays,pallets:round.pallets,palletDrops:round.palletDrops,gates:round.gates,hatch:round.hatch,powered:round.powered,
       windowLocks:round.windowLocks,killerWindow:round.killerWindow,trails:round.trails,chaseTarget:round.chaseTarget,remaining:round.remaining,result:round.result,events:round.events.filter(item=>round.time-item.time<=config.alertLife+.25)};
   }
-  const api={config,beginMatch,princeLift,bladeLocked,bladeBusy,catchGrip,returnTarget,swordPath,riftAxis,terrorRadius,boundVictim,inRift,heartbeatStrength,names,hunters,upgrades,upgradeInfo,pulseLimit,dashLength,webZoneAt,onWebThread,items,itemContext,flashlightBeam,cameraClearance,survivorViewTarget,motherTarget,auraOccluded,visibilityVolumes,bloodRushActive,lastRushActive,innerFearActive,heroesFor,skills,has,relayBlocked,windowLockUntil,fearActive,skyReady,skillLanding,skillLift,combatAidTarget,combatAidRoute,generate,surface,floorY,deckOpenings,breachPreview,breachPreviews,profile,lobbySettings,droppingPallet,executionTarget,hunterName,hunterSpeed,wallFragments,create,step,input,view,context,predictPosition,dist,obstacles,clearAt,line,attackShape};
+  const api={config,beginMatch,wrathEffect,skyLimit,princeLift,bladeLocked,bladeBusy,catchGrip,returnTarget,swordPath,riftAxis,terrorRadius,boundVictim,inRift,heartbeatStrength,names,hunters,upgrades,upgradeInfo,pulseLimit,dashLength,webZoneAt,onWebThread,items,itemContext,flashlightBeam,cameraClearance,survivorViewTarget,motherTarget,auraOccluded,visibilityVolumes,bloodRushActive,lastRushActive,innerFearActive,heroesFor,skills,has,relayBlocked,windowLockUntil,fearActive,skyReady,skillLanding,skillLift,combatAidTarget,combatAidRoute,generate,surface,floorY,deckOpenings,breachPreview,breachPreviews,profile,lobbySettings,droppingPallet,executionTarget,hunterName,hunterSpeed,wallFragments,create,step,input,view,context,predictPosition,dist,obstacles,clearAt,line,attackShape};
   if(typeof module==="object"&&module.exports)module.exports=api;
   else root.ShiftEngine=api;
 })(globalThis);
@@ -3439,7 +3526,15 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       this.ctx=ctx;this.relays=new Map();this.score=null;this.bed=null;this.grain=null;
       this.shots=new Set();this.nextGroan=new Map();this.nextWeb=new Map();
       this.masterBus=ctx.createGain();this.effectsBus=ctx.createGain();this.musicBus=ctx.createGain();
-      this.effectsBus.connect(this.masterBus);this.musicBus.connect(this.masterBus);this.masterBus.connect(ctx.destination);
+      this.effectsBus.connect(this.masterBus);
+      this.muffle=ctx.createGain();this.musicBus.connect(this.muffle);
+      this.low=ctx.createBiquadFilter?.();
+      if(this.low){
+        this.low.type="lowpass";this.low.frequency.value=ctx.sampleRate*.48;this.low.Q.value=.35;
+        this.muffle.connect(this.low);this.low.connect(this.masterBus);
+      }else this.muffle.connect(this.masterBus);
+      this.masterBus.connect(ctx.destination);
+      this.ambience="campfire";this.tracks=new Map();
     }
     volume(mix,instant=false){
       const now=this.ctx.currentTime;
@@ -3576,7 +3671,55 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
         this.noise(row.level,t,4.2,.46,132,2.1,.64);row.next=t+.69;
       }
     }
+    submerge(depth){
+      if(this.depth===depth)return;
+      const t=this.ctx.currentTime;
+      this.depth=depth;
+      this.muffle.gain.setTargetAtTime(1-.84*depth,t,.036);
+      this.low?.frequency.setTargetAtTime(this.ctx.sampleRate*.48*(360/(this.ctx.sampleRate*.48))**depth,t,.038);
+    }
+    menuClick(){
+      const now=this.ctx.currentTime;
+      if(now-(this.clicked??-1)<.055)return;
+      this.clicked=now;
+      const bank=this.tracks.get("powers")?.buffer;
+      if(!bank){this.voice(this.effectsBus,now,1070,390,.054,.084,"sine",.002);return;}
+      const s=this.ctx.createBufferSource(),g=this.ctx.createGain();
+      s.buffer=bank;s.playbackRate.value=1.55;g.gain.value=.29;
+      s.connect(g);g.connect(this.effectsBus);
+      s.onended=()=>{s.disconnect();g.disconnect();};s.start(now,.04,.245);
+    }
+    stopCharge(){
+      const row=this.charge;if(!row)return;
+      this.charge=null;
+      row.gain.gain.setTargetAtTime(0,this.ctx.currentTime,.015);
+      row.sources.forEach(s=>s.stop(this.ctx.currentTime+.07));
+      setTimeout(()=>{row.gain.disconnect();row.pan.disconnect();},100);
+    }
+    chargeSound(r,p,yaw){
+      const ctx=this.ctx,E=root.ShiftEngine,h=r.players[0],mode=h.chargeMode;
+      const clips={dash:[1],rocket:[2],breach:[2,5],climb:[3],drop:[3],blade:[4]};
+      const dx=h.x-p.x,dz=h.z-p.z,dy=E.floorY(r.terrain,h)-E.floorY(r.terrain,p);
+      const d=Math.hypot(dx,dz,dy),bank=this.tracks.get("powers")?.buffer;
+      if(this.charge?.mode!==mode||d>20)this.stopCharge();
+      if(!bank||!clips[mode]||d>20)return;
+      if(!this.charge){
+        const pan=ctx.createStereoPanner(),gain=ctx.createGain(),sources=[];
+        gain.gain.value=0;gain.connect(pan);pan.connect(this.effectsBus);
+        for(const i of clips[mode]){
+          const s=ctx.createBufferSource();s.buffer=bank;s.loop=true;
+          s.loopStart=i*1.25;s.loopEnd=s.loopStart+[0,.76,.93,1.09,.96,.66][i];
+          s.playbackRate.value=mode==="drop"?1.43:mode==="blade"?.88:1;
+          s.connect(gain);s.start(ctx.currentTime,s.loopStart);sources.push(s);
+        }
+        this.charge={mode,gain,pan,sources};
+      }
+      const boost=r.chaseTarget!=null&&(p.id===0||p.id===r.chaseTarget)?1.15:1;
+      this.charge.pan.pan.setTargetAtTime(.83*(dx*Math.cos(yaw)-dz*Math.sin(yaw))/Math.max(.5,d),ctx.currentTime,.03);
+      this.charge.gain.gain.setTargetAtTime(.67*(1-.82*d/20)*boost,ctx.currentTime,.025);
+    }
     stopWorld(){
+      this.stopCharge();this.submerge(0);
       if(this.hatch){this.hatch.level.disconnect();this.hatch.pan.disconnect();this.hatch=null;}
       for(const pan of this.shots)pan.disconnect();
       this.shots.clear();this.nextGroan.clear();this.nextWeb.clear();
@@ -3722,12 +3865,13 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       }
     }
     prepareTheme(kind){
-      if(!["thing","prototype","mother","prince"].includes(kind))return;
+      const chase=["thing","prototype","mother","prince"].includes(kind);
+      if(!chase&&!["night1","night2","night3","night4","powers","campfire"].includes(kind))return;
       this.tracks??=new Map();
       if(this.tracks.has(kind))return this.tracks.get(kind).loading;
       const track={buffer:null};
       this.tracks.set(kind,track);
-      track.loading=fetch("./"+kind+"-chase.wav").then(async response=>{
+      track.loading=fetch("./"+kind+(chase?"-chase":"")+".wav").then(async response=>{
         if(!response.ok||response.status===204)return;
         const buffer=await this.ctx.decodeAudioData(await response.arrayBuffer());
         if(buffer.duration>=1)track.buffer=buffer;
@@ -3735,10 +3879,17 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       return track.loading;
     }
     music(scene,killer=null,quiet=false){
-      this.bed=this.changeTrack(this.bed,scene,scene==="lobby"?.62:quiet?.29:killer?.40:.72);
+      const bg=scene==="lobby"?"campfire":this.ambience;
+      const recording=this.tracks.get(bg)?.buffer;
+      this.bed=this.changeTrack(this.bed,recording?bg:scene,recording?(scene==="lobby"?.32:quiet?.075:killer?.058:.185):.30);
+      if(recording&&!this.bed.source){
+        const s=this.bed.source=this.ctx.createBufferSource();
+        s.buffer=recording;s.loop=true;s.loopEnd=recording.duration;s.connect(this.bed.bus);
+        s.onended=()=>s.disconnect();s.start();
+      }
       const theme=this.tracks?.get(killer)?.buffer;
-      this.score=this.changeTrack(this.score,theme?killer+"-chase":killer,theme ? .46 : killer ? .65 : 0);
-      this.schedule(this.bed,this.ambient);
+      this.score=this.changeTrack(this.score,theme?killer+"-chase":killer,(theme ? .46 : killer ? .65 : 0)*.75);
+      if(!recording)this.schedule(this.bed,this.ambient);
       if(!theme){this.schedule(this.score,this.chase);return;}
       if(this.score.source)return;
       const source=this.score.source=this.ctx.createBufferSource();
@@ -3748,6 +3899,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       source.start();
     }
     update(round,listener,yaw){
+      this.chargeSound(round,listener,yaw);
       const ctx=this.ctx,now=ctx.currentTime,E=root.ShiftEngine;
       round.terrain.relays.forEach((place,i)=>{
         const state=round.relays[i],p=state.progress,d=E.dist(listener,place);
@@ -4004,7 +4156,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     precision mediump float;
     uniform sampler2D uFrame;
     uniform vec2 uPixel;
-    uniform float uInk;
+    uniform float uInk,uEclipse;
     varying vec2 vScreen;
     void main(){
       vec2 uv=.5+.5*vScreen;
@@ -4025,7 +4177,13 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       col+=max(bright-.74,vec3(0.))*.19;
       float brightCue=smoothstep(.60,.95,max(c.r,max(c.g,c.b)));
       float strength=max(.78*line,.41*outside)*(1.-.78*brightCue);
-      col=mix(col,vec3(.012,.014,.032),min(.965,strength*uInk));
+      vec3 normal=mix(col,vec3(.012,.014,.032),min(.965,strength*uInk));
+      float luma=dot(col,vec3(.2126,.7152,.0722));
+      vec3 dark=vec3(luma)*vec3(.42,.36,.39);
+      float scar=smoothstep(.15,.55,col.r-max(col.g,col.b));
+      dark=mix(dark,vec3(col.r,.012,.034),scar);
+      dark=mix(dark,vec3(1.,.017,.06),smoothstep(.085,.91,max(line,.67*outside)));
+      col=mix(normal,dark,uEclipse);
       float vignette=smoothstep(.29,1.78,dot(vScreen,vScreen));
       col*=1.-.26*vignette;
       gl_FragColor=vec4(col,1.);
@@ -7843,9 +8001,10 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
     gl.activeTexture(gl.TEXTURE0);
+    const eclipse=gl.getUniformLocation(finish,"uEclipse");
     let frameW=0,frameH=0,inkLevel=1;
-    function finishScene(w,h,portrait=false){
-      if(inkLevel<=0)return;
+    function finishScene(w,h,portrait=false,shadow=0){
+      if(inkLevel<=0&&shadow<=0)return;
       gl.activeTexture(gl.TEXTURE3);
       if(frameW!==w||frameH!==h){
         frameW=w;frameH=h;
@@ -7855,7 +8014,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       gl.activeTexture(gl.TEXTURE0);
       gl.useProgram(finish);gl.disable(gl.DEPTH_TEST);
       const width=portrait?Math.max(.66,Math.min(1.7,h/425)):Math.min(2.4,Math.max(1.15,h/520));
-      gl.uniform1f(ink,inkLevel);gl.uniform2f(pixel,width/w,width/h);
+      gl.uniform1f(eclipse,shadow);gl.uniform1f(ink,inkLevel);gl.uniform2f(pixel,width/w,width/h);
       gl.bindBuffer(gl.ARRAY_BUFFER,skyBuffer);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
       gl.drawArrays(gl.TRIANGLES,0,3);
       gl.enable(gl.DEPTH_TEST);gl.useProgram(program);
@@ -7943,10 +8102,10 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       gl.vertexAttribPointer(attrs[5],2,gl.FLOAT,false,stride,48);
       gl.drawArrays(gl.TRIANGLES,0,count/vertexSize);
     }
-    function setDisplay(picture,sky){
+    function setDisplay(picture,sky,shadow=0){
       const brightness=picture?.brightness??1,gamma=picture?.gamma??1;
       inkLevel=picture?.ink??1;
-      gl.uniform4f(uniform.uExposure,brightness,gamma,picture?.grade??1,inkLevel);
+      gl.uniform4f(uniform.uExposure,brightness,gamma,picture?.grade??1,Math.max(inkLevel,shadow));
       gl.clearColor(...sky.map(value=>Math.min(1,(value*brightness)**(1/gamma))),1);
     }
     let orbit=null,flashTarget=null;
@@ -8065,7 +8224,10 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       if(!player?.id)orbit=null;
       camera=getCamera(eye,target,w/h);
       gl.viewport(0,0,w,h);
-      setDisplay(picture,round.terrain.map==="west"?[.263,.172,.137]:round.terrain.house?[.123,.157,.147]:[.106,.151,.170]);
+      const wave=round.rifts?.at(-1);
+      const shadow=wave&&player&&!round.result?Math.max(Math.min(1,(wave.end-wave.length)/14)*.72,
+        Math.max(0,1-(round.time-wave.at)/2)):0;
+      setDisplay(picture,round.terrain.map==="west"?[.263,.172,.137]:round.terrain.house?[.123,.157,.147]:[.106,.151,.170],shadow);
       gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
       gl.uniformMatrix4fv(uniform.uView,false,camera.view);
       gl.uniformMatrix4fv(uniform.uProj,false,camera.proj);
@@ -8140,7 +8302,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       gl.bindBuffer(gl.ARRAY_BUFFER,dynamicBuffer);gl.bufferData(gl.ARRAY_BUFFER,state.values,gl.DYNAMIC_DRAW);
       draw(dynamicBuffer,state.length);
       drawSky(camera,picture,time,environment);
-      finishScene(w,h);
+      finishScene(w,h,false,shadow);
       if(round.trails.length||round.players.length){
         const marks=markMesh;marks.reset();groundMarks(marks,round,eye);
         relaySparks(marks,round,camera);
@@ -8214,6 +8376,26 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
         }
         gl.blendColor(0,0,0,.87);gl.bufferData(gl.ARRAY_BUFFER,m.values,gl.DYNAMIC_DRAW);draw(markBuffer,m.length);
         gl.depthMask(true);gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.uniform1f(uniform.uAura,0);
+      }
+      if(viewerId===0&&player?.id===0&&!film&&(player.carry!=null||player.pickup)){
+        const m=markMesh,terrain=round.terrain;
+        m.reset();
+        for(const post of terrain.posts){
+          const {x,z}=post,y=fixtureHeight(terrain,post),white=[1,1,1];
+          if(Math.hypot(player.x-x,player.z-z,ShiftEngine.floorY(terrain,player)-y)>20)continue;
+          for(const d of [-1,1]){
+            m.box(x+d*.69,y+1.23,z,.19,2.24,1.31,white);
+            m.box(x,y+1.20+1.12*d,z,1.66,.19,1.53,white);
+          }
+          for(let i=-2;i<=2;i++)m.box(x+.21*i,y+1.19,z+.55,.045,2.1,.07,white);
+        }
+        if(m.length){
+          gl.uniform1f(uniform.uAura,3);gl.disable(gl.DEPTH_TEST);gl.depthMask(false);
+          gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.CONSTANT_ALPHA,gl.ONE_MINUS_CONSTANT_ALPHA,gl.ZERO,gl.ONE);
+          gl.blendColor(0,0,0,.68);gl.bindBuffer(gl.ARRAY_BUFFER,markBuffer);
+          gl.bufferData(gl.ARRAY_BUFFER,m.values,gl.DYNAMIC_DRAW);draw(markBuffer,m.length);
+          gl.disable(gl.BLEND);gl.depthMask(true);gl.enable(gl.DEPTH_TEST);gl.uniform1f(uniform.uAura,0);
+        }
       }
       if(player?.id===viewerId){
         const E=ShiftEngine,aid=viewerId>0&&E.has(player,"aid"),vigilance=viewerId>0&&E.has(player,"vigilance");
@@ -8606,7 +8788,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     if(!sound)return;
     const Context=window.AudioContext||window.webkitAudioContext;
     if(!Context)return;
-    if(!audio){audio=new Context();soundscape=new ShiftSoundscape(audio);soundscape.volume(volume,true);}
+    if(!audio){audio=new Context();soundscape=new ShiftSoundscape(audio);soundscape.volume(volume,true);soundscape.prepareTheme("powers");soundscape.prepareTheme("campfire");}
     if(audio.state==="suspended")audio.resume().catch(()=>{});
   }
   let recallPress=0,usePress=0,strikePress=0,confirmPress=0,aimRelease=0,skillPress=0,skillRelease=0,showShapes=false;
@@ -8618,7 +8800,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       "Гнев тьмы. После четырёх попаданий броском ПКМ поднимает Принца на 4 м или до потолка. ЛКМ обрушивает меч на землю. При ударе возникает раскол шириной 3 м со скоростью 35 м/с. Вы неподвижны 1 с, затем разгоняетесь 2 с. Фронт сбивает с ног сквозь стены и этажи. След раскрывает ауры до конца матча."
     ]},thing:{title:"Импульс",lines:["Нечто рывком преодолевает до 13,2 м. Если первый рывок прошёл без попадания, в течение 1,5 с можно подготовить второй рывок на 8 м.","На пути импульса Нечто перескакивает через окно или ломает сброшенную паллету. Попадание завершает серию. Перезарядка 10 с."]},
     prototype:{title:"Ракетница",lines:["Прототип за 0,8 с поднимает ракетницу. Снаряд летит со скоростью 60 м/с и ранит цель. Откат 8 с. При попадании по выжившему Прототип 1,8 с встряхивает ствол и движется на 60% медленнее.","Каждая отправка в изолятор даёт пробивной заряд. Он проделывает проход во внутренней стене или перекрытии. Пол под реле укреплён."]},
-    mother:{title:"Паучий прыжок",lines:["Мать цепляется за стену в пределах 15 м. Удерживайте подготовку 1 секунду и подтвердите прыжок. При подготовке скорость 3,8 м/с.","На стене Мать остаётся на месте. Наведитесь на землю в радиусе 18 м, подготовьте спрыгивание за 0,3 с и подтвердите. Полёт длится 0,5 с. Выжившие видят зону приземления. В радиусе 3 м Мать ранит и опутывает паутиной. Откат 6 с. Если прыжок нанёс урон, Мать 1,8 с протирает клешни и движется на 60% медленнее.","Паутина замедляет на 5% и выдаёт тихим стрекотом. Выживший может снять её, удерживая кнопку атаки 5 секунд. При этом скорость составляет 3,7 м/с. Взаимодействия сбрасывают прогресс."]}};
+    mother:{title:"Паучий прыжок",lines:["Мать цепляется за стены, деревья, кактусы, камни и другие крупные предметы в пределах 15 м. Удерживайте подготовку 1 секунду и подтвердите прыжок. При подготовке скорость 3,8 м/с.","На стене Мать остаётся на месте. Наведитесь на землю в радиусе 18 м, подготовьте спрыгивание за 0,3 с и подтвердите. Полёт длится 0,5 с. Выжившие видят зону приземления. В радиусе 3 м Мать ранит и опутывает паутиной. Откат 6 с. Если прыжок нанёс урон, Мать 1,8 с протирает клешни и движется на 60% медленнее.","Паутина замедляет на 5% и выдаёт тихим стрекотом. Выживший может снять её, удерживая кнопку атаки 5 секунд. При этом скорость составляет 3,7 м/с. Взаимодействия сбрасывают прогресс."]}};
   const portraitFor=kind=>kind==="prince"?-4:kind==="mother"?-3:kind==="prototype"?-2:-1;
   const fallbackMessage="Для игры требуется поддержка WebGL. Управление рассчитано на клавиатуру и мышь.";
   const stateNames={up:"В строю",down:"Сбит",held:"В изоляторе",carried:"Захвачен",out:"Выбыл",escaped:"Эвакуирован"};
@@ -8717,8 +8899,13 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
   let profile=E.profile(),profileCanvas=null,profileRenderer=null,presentationRenderer=null;
   let stageYaw=-.23,stageSignature="",stageX=null;
   try{profile=E.profile(JSON.parse(localStorage.getItem(profileKey)));}catch{}
+  let lastModel=profile.hero??0;
+  try{
+    const id=JSON.parse(localStorage.getItem("shift.lastModel"));
+    if(Number.isInteger(id)&&id>=-4&&id<=3)lastModel=id;
+  }catch{}
   function profileButton(){
-    const label=profile.nickname?"Профиль · "+profile.nickname:"Выбор персонажа";
+    const label=profile.nickname?"Профиль · "+profile.nickname:"Профиль";
     $("profileButton").title=label;$("profileButton").setAttribute("aria-label",label);
   }
   let modePage="home",playingOnline=false,connecting=false,roomReady=false;
@@ -8878,47 +9065,27 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     }
   }
   function openProfile(){
-    const close=closeDialog;
     let submit;
-    dialog("Профиль",[],[["Сохранить",()=>submit(),true],["Билд",()=>openBuild(network?(network.id?"survivor":"killer"):null,openProfile),false],["Назад",close,false]]);
-    settingsBack=close;
-    const layout=document.createElement("div"),fields=document.createElement("div");
-    layout.className="profile-layout";
-    preparePortrait();
-    const hero=document.createElement("select"),name=document.createElement("input"),note=document.createElement("p");
-    const field=(title,control)=>{
-      const label=document.createElement("label"),caption=document.createElement("span");
-      caption.textContent=title;label.append(caption,control);fields.append(label);
-    };
-    heroNames.forEach((value,i)=>{
-      const option=document.createElement("option");option.value=String(i);option.textContent=value;hero.append(option);
-    });
-    hero.value=String(profile.hero??0);
-    let modelMode=0,item=profile.item;
-    const modelToggle=document.createElement("button");
-    modelToggle.className="flat";modelToggle.type="button";modelToggle.textContent="Посмотреть Нечто";
-    const drawPreview=portraitDrag(()=>modelMode===0?Number(hero.value):-modelMode);
-    hero.onchange=()=>{modelMode=0;modelToggle.textContent="Посмотреть Нечто";drawPreview();};
-    modelToggle.onclick=()=>{
-      modelMode=(modelMode+1)%5;
-      modelToggle.textContent=["Посмотреть Нечто","Посмотреть Прототипа","Посмотреть Мать","Посмотреть Принца","Вернуться к выжившему"][modelMode];
-      drawPreview();
-    };
-    name.type="text";name.maxLength=40;name.value=profile.nickname;name.placeholder="Имя персонажа";
-    note.setAttribute("role","status");
-    field("Выживший",hero);field("Ник в матче",name);if(profileRenderer)fields.append(modelToggle);fields.append(note);
-    if(profileRenderer)layout.append(profileCanvas);
-    layout.append(fields);$("modalText").append(layout,itemPicker(item,value=>{item=value;}));
-    hero.onchange();hero.focus();
+    dialog("Профиль",[],[["Сохранить",()=>submit(),true],["Назад",closeDialog,false]],"identity");
+    settingsBack=closeDialog;preparePortrait();
+    const card=document.createElement("section"),model=document.createElement("figure"),fields=document.createElement("label");
+    card.className="identity";
+    const caption=document.createElement("figcaption"),name=document.createElement("input"),note=document.createElement("p");
+    caption.textContent=lastModel<0?E.hunterName(Object.keys(E.hunters).find(k=>portraitFor(k)===lastModel)):heroNames[lastModel];
+    if(profileRenderer)model.append(profileCanvas);
+    model.append(caption);fields.append("Ник в матче",name,note);
+    name.type="text";name.maxLength=20;name.value=profile.nickname;name.placeholder="Имя персонажа";
+    note.setAttribute("role","status");card.append(model,fields);$("modalText").append(card);
+    if(profileRenderer)portraitDrag(()=>lastModel,true)();
+    name.focus();name.select();
+    const save=$("modalButtons").querySelector("button");
     submit=async()=>{
-      const next=E.profile({...profile,hero:Number(hero.value),nickname:name.value,item});
-      const save=$("modalButtons").querySelector("button");
+      if(save.disabled)return;
       save.disabled=true;
-      try{
-        await saveProfile(next);close();
-      }catch(error){note.textContent=error.message;save.disabled=false;}
+      try{await saveProfile(E.profile({...profile,nickname:name.value}));closeDialog();}
+      catch(error){note.textContent=error.message;save.disabled=false;}
     };
-    name.onkeydown=event=>{if(event.key==="Enter"&&!$("modalButtons").querySelector("button").disabled)submit();};
+    name.onkeydown=e=>{if(e.key==="Enter"){e.preventDefault();submit();}};
   }
   function refreshFullscreenLabel(){
     const button=$("fullscreenSetting");
@@ -8927,10 +9094,11 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
   document.addEventListener("fullscreenchange",refreshFullscreenLabel);
   if(desktop){
     desktop.addEventListener("message",event=>{
+      if(/^shift:last:(?:-[1-4]|[0-3])$/.test(event.data))lastModel=Number(event.data.split(":")[2]);
       if(!["shift:fullscreen:on","shift:fullscreen:off"].includes(event.data))return;
       nativeFullscreen=event.data==="shift:fullscreen:on";refreshFullscreenLabel();
     });
-    desktop.postMessage("shift:fullscreen:query");
+    desktop.postMessage("shift:menu");desktop.postMessage("shift:last:query");desktop.postMessage("shift:fullscreen:query");
   }
   const comfort={scale:100,heart:true};
   try{
@@ -9077,24 +9245,32 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     try{const attempt=canvas.requestPointerLock();if(attempt?.catch)attempt.catch(()=>{});}catch{}
   }
   function openGuide(){
-    dialog("Гайд",[
-      "Риски под ником показывают число изоляций. Когда все оставшиеся выжившие заперты, контроллер сразу побеждает.",
-      "Когда остаётся один выживший, открывается люк. К нему можно доползти. Нажмите "+labelKey("use")+", чтобы сбежать. Контроллер может удерживать ту же клавишу и закрыть люк, тогда заработают шлюзы.",
-      "Выжившие запускают пять реле и открывают шлюзы. По умолчанию WASD — движение, E — действие, Shift — шаг. Tab — состав матча, Esc — сила контроллера и выход.",
-      "Короткое нажатие ЛКМ — быстрый удар. Для длинного выпада удерживайте ЛКМ и ведите цель камерой. Отпустите кнопку, чтобы завершить выпад раньше.",
-      "Нажмите "+labelKey("use")+" рядом с лежащим выжившим, чтобы поднять его за 2 с. Ослепление фонариком при подъёме или переноске освобождает пленника.",
-      "Удерживайте "+labelKey("crouch")+" для приседания. Зажмите "+labelKey("emotes")+", выберите жест мышью и отпустите. Можно продолжать движение.",
-      "Радиус террора — 32 м. У Падшего Принца — 40 м. Гул открытого люка слышен в пределах 16 м.",
-      "Падший Принц · Проклятый меч",...powers.prince.lines,
-      "Нечто. ЛКМ — выпад щупальцем, направление можно менять камерой. Удерживайте ПКМ 0,8 с и подтвердите ЛКМ. Первый импульс проносит Нечто на 13,2 м, повторный — на 8 м. После первого рывка без попадания на повтор даётся 1,5 с. Попадание завершает серию. Откат — 10 с.",
-      "Нечто перескакивает через окно и ломает сброшенную паллету на пути импульса. После серии оно замедляется на 20% на 1 с.",
-      "Прототип. ЛКМ — выпад проводами. ПКМ поднимает ракетницу за 0,8 с, ЛКМ запускает ракету со скоростью 60 м/с. Откат — 8 с. При взводе и в течение 1 с после выстрела Прототип движется на 20% медленнее. При попадании по выжившему замедление сменяется на 60% на 1,8 с.",
-      "После посадки выжившего в изолятор Прототип получает пробивную ракету. Зажмите Q и подтвердите ЛКМ. Она оставляет проход во внутренней стене или перекрытии. Пол под реле укреплён.",
-      "Мать. Зажмите ПКМ и наведитесь на стену в пределах 15 м. Когда она готова, подтвердите ЛКМ. На стене снова наведитесь, теперь на точку приземления, и подтвердите ЛКМ после подготовки. Если прыжок ранит выжившего, Мать протирает клешни и движется на 60% медленнее в течение 1,8 с. Выживший стряхивает паутину, удерживая ЛКМ пять секунд.",
-      "Когда вас несут, удерживайте E. За 16 секунд вы вырветесь.",
-      "В билде контроллера можно выбрать одно улучшение. Доступные варианты зависят от выбранного контроллера.",
-      "Выберите предмет в профиле или билде перед матчем. Удерживайте назначенную кнопку предмета (по умолчанию ПКМ). Аптечка лечит раненого рядом или вас, если рядом нет цели."
+    dialog("Как играть",[
+      "Четверо выживших запускают пять реле и открывают шлюзы. Спасайте товарищей из изоляторов, лечите раненых и сбивайте погоню у окон и паллет.",
+      "Контроллер выслеживает выживших, сбивает их с ног и запирает в изоляторах. Если все оставшиеся выжившие заперты, он побеждает.",
+      "Для последнего выжившего открывается люк. Если контроллер закроет его, питание сразу поступит на шлюзы."
     ],[["Закрыть",closeDialog,true]]);
+  }
+  function showCatalog(kind){
+    dialog("Контроллеры",[],[["Назад",closeDialog,true]],"catalog");
+    settingsBack=closeDialog;
+    const nav=document.createElement("nav"),copy=document.createElement("section");
+    const show=k=>{
+      for(const b of nav.children)b.setAttribute("aria-pressed",String(b.dataset.kind===k));
+      const title=document.createElement("h3"),stat=document.createElement("strong");
+      title.textContent=powers[k].title;
+      stat.textContent=E.hunterSpeed(k).toFixed(1).replace(".",",")+" м/с  ·  Радиус террора "+E.terrorRadius(k)+" м";
+      const keys=k==="prototype"?"ПКМ / Q → ЛКМ":k==="prince"?"ПКМ → ЛКМ  ·  Ctrl — вернуть меч":"ПКМ → ЛКМ";
+      const controls=document.createElement("small");controls.textContent=keys;
+      copy.replaceChildren(title,stat,controls,...powers[k].lines.map(line=>{
+        const p=document.createElement("p");p.textContent=line;return p;
+      }));
+      copy.scrollTop=0;
+    };
+    for(const [k,n] of Object.entries(E.hunters)){
+      const b=document.createElement("button");b.dataset.kind=k;b.append(UI.icon(k),n);b.onclick=()=>show(k);nav.append(b);
+    }
+    $("modalText").append(nav,copy);show(kind);
   }
   function begin(id,round,isLocal,lock){
     if(!renderer){
@@ -9103,6 +9279,9 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     }
     deathStart=null;$("lastLight").hidden=true;resultShown=false;lastHeartbeat=-10;$("pulseAnchor").hidden=true;
     gestureSeq=gesture=0;recallPress=0;usePress=0;strikePress=0;confirmPress=0;aimRelease=0;skillPress=0;skillRelease=0;
+    lastModel=id?round.players[id].hero:portraitFor(round.killer);
+    saveSetting("shift.lastModel",lastModel);desktop?.postMessage("shift:last:"+lastModel);
+    desktop?.postMessage("shift:match");
     playerId=id;simulation=round;local=isLocal;paused=false;watching=null;lastEvent=0;lastHud=0;lastMarkers=0;
     drawScale=1;frameMean=1/60;scaleChecked=performance.now()/1000;
     $("dispatch").replaceChildren();
@@ -9205,12 +9384,14 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
   }
   function resume(){paused=false;modal.hidden=true;if(!simulation.result)captureMouse();}
   function showLobby(){
+    desktop?.postMessage("shift:menu");
     deathStart=null;$("lastLight").hidden=true;
     if(network)leaveRoom(true);
     soundscape?.stopWorld();releaseMouse();playerId=null;watching=null;simulation=preview;paused=false;previewDrawn="";
     showPage("home");lobby.hidden=false;hud.hidden=true;modal.hidden=true;$("blindEffect").hidden=true;$("executionOverlay").hidden=true;executionSeen=null;
   }
   function endGame(){
+    desktop?.postMessage("shift:menu");
     soundscape?.stop();releaseMouse();paused=true;
     const winner=simulation.result.escaped;
     const own=simulation.players[playerId];
@@ -9553,15 +9734,6 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     if(round.hatch?.open&&E.dist(origin,round.hatch)<9&&Math.abs(E.floorY(round.terrain,origin))<1.6&&
       E.line(origin,round.hatch,E.obstacles(round,0)))candidates.push({...round.hatch,y:.88,name:"ЛЮК",range:9,kind:"hatch"});
     if(round.powered)round.terrain.gates.forEach((g,i)=>candidates.push({...g,y:3.3,name:round.gates[i].open?"ВЫХОД":"ШЛЮЗ",range:62}));
-    else round.terrain.relays.forEach((r,i)=>{
-      if(!round.relays[i].online){
-        const locked=E.relayBlocked(round,i);
-        candidates.push({...r,y:2.07,name:locked?"Реле закрыто · "+Math.ceil(round.relays[i].blockedUntil-round.time)+" с":"РЕЛЕ",range:origin.id?12:26,kind:locked?"lock":undefined});
-      }
-    });
-    if(!origin.id&&origin.carry!==null)round.terrain.posts.forEach((p,i)=>{
-      if(!round.players.some(a=>a.status==="held"&&a.post===i))candidates.push({...p,y:2.70,name:"ИЗОЛЯТОР",range:31});
-    });
     round.players.forEach(p=>{
       if(!p.id||p.id===origin.id)return;
       if(origin.id&&(p.status==="held"||p.status==="down"))candidates.push({...p,y:p.status==="down"?1.05:2.63,name:p.name,range:59,kind:"warn"});
@@ -9747,6 +9919,11 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     const t=timestamp/1000,elapsed=Math.max(0,t-previous),dt=Math.min(.042,elapsed);previous=t;
     const audible=sound&&audio?.state==="running"&&!document.hidden;
     if(audible){
+      soundscape.submerge(playerId===null?0:E.wrathEffect(simulation));
+      if(playerId!==null){
+        soundscape.ambience="night"+(simulation.soundtrack??1);
+        soundscape.prepareTheme(soundscape.ambience);
+      }
       if(playerId!==null&&!soundscape.tracks?.has(simulation.killer))soundscape.prepareTheme(simulation.killer);
       const target=simulation.chaseTarget;
       const chased=playerId!==null&&watching===null&&!paused&&!simulation.execution&&!simulation.result&&target!=null&&(playerId===0||playerId===target);
@@ -9823,7 +10000,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
         hint.hidden=!breach||paused;
         if(breach&&hint.dataset.state!==breach){
           hint.dataset.state=breach;
-          hint.textContent={open:"Поверхность можно пробить",blocked:"Эту поверхность пробить нельзя",relay:"Перекрытие под реле укреплено",motherWall:"Стена в пределах прыжка",motherDrop:"Зона приземления",motherAim:"Наведитесь на доступную поверхность",incomingDrop:"Опасная зона",none:"Наведитесь на стену или перекрытие"}[breach];
+          hint.textContent={open:"Поверхность можно пробить",blocked:"Эту поверхность пробить нельзя",relay:"Перекрытие под реле укреплено",motherWall:"Можно зацепиться",motherDrop:"Зона приземления",motherAim:"Наведитесь на доступную поверхность",incomingDrop:"Опасная зона",none:"Наведитесь на стену или перекрытие"}[breach];
         }
         if(audible&&!filming&&!opening&&!paused&&watching===null&&!simulation.result)soundscape.update(scene,focus,look.yaw);
         else soundscape?.stopWorld();
@@ -9840,10 +10017,9 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     modePage=page;lobby.dataset.screen=page;
     const home=page==="home",setup=page==="stage";
     $("homeNav").hidden=!home;$("roleNav").hidden=page!=="roles";$("kitNav").hidden=!setup;
-    $("stageBack").hidden=home;$("stageTrail").hidden=home;
+    $("stageBack").hidden=home;$("catalog").hidden=!setup;
     $("deploy").hidden=!setup;$("online").hidden=!setup||!playingOnline;
     $("soloPlay").hidden=true;
-    $("stageTrail").textContent=(playingOnline?"Лобби":"Игра с ботами")+(setup?(soloId?"   /   Выживший":"   /   Убийца"):"   /   Выбор роли");
     $("stageBack").textContent=network?"← Выйти из комнаты":"← Назад";
     stageYaw=-.23;stageSignature="";refreshStage();
   }
@@ -9937,6 +10113,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
   $("roomBuild").onclick=()=>{if(network)openBuild(network.id?"survivor":"killer");};
   $("settingsButton").onclick=()=>openSettings(()=>{settingsBack=null;modal.hidden=true;});
   for(const [id,icon] of Object.entries({botMenu:"bots",onlineToggle:"online",guideButton:"guide",settingsButton:"settings",sound:"sound",desktopLan:"lan",profileButton:"profile",quitButton:"quit",isolationIcon:"isolation"}))$(id).prepend(UI.icon(icon));
+  $("catalog").append(UI.icon("prince"));
+  $("catalog").onclick=()=>showCatalog(soloId?"thing":chosenController());
   $("guideButton").onclick=openGuide;$("menuButton").onclick=menu;$("scoreButton").onclick=scoreMenu;
   $("quitButton").onclick=()=>{
     dialog("Выйти из игры?",[],[["Выйти",()=>{
@@ -10013,11 +10191,15 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     if(code===keysFor.skill&&keys.has(code))skillRelease++;
     if(keys.delete(code)&&network&&!local)sendInput(performance.now()/1000,input(),true);
   }
+  addEventListener("click",event=>{
+    if(event.isTrusted&&sound&&(playerId===null||!modal.hidden)&&event.target.closest?.("button,select,input[type=checkbox]"))soundscape?.menuClick();
+  },true);
   addEventListener("pointerdown",event=>{
     if(event.isTrusted&&playerId===null&&!event.target.closest?.("#sound")&&audio?.state!=="running")enableAudio();
   },true);
   addEventListener("keydown",event=>{
     if(event.isTrusted&&playerId===null&&audio?.state!=="running")enableAudio();
+    if(!event.repeat&&sound&&event.isTrusted&&(playerId===null||!modal.hidden)&&!event.target.matches?.("input[type=text]"))soundscape?.menuClick();
     if(recordBinding(event.code,event))return;
     if(simulation.execution&&!simulation.result&&["Tab","Escape"].includes(event.code)){event.preventDefault();return;}
     if(event.code==="Tab"&&playerId!==null&&!simulation.result&&!event.shiftKey&&!event.altKey&&!event.ctrlKey&&

@@ -6,7 +6,15 @@
       this.ctx=ctx;this.relays=new Map();this.score=null;this.bed=null;this.grain=null;
       this.shots=new Set();this.nextGroan=new Map();this.nextWeb=new Map();
       this.masterBus=ctx.createGain();this.effectsBus=ctx.createGain();this.musicBus=ctx.createGain();
-      this.effectsBus.connect(this.masterBus);this.musicBus.connect(this.masterBus);this.masterBus.connect(ctx.destination);
+      this.effectsBus.connect(this.masterBus);
+      this.muffle=ctx.createGain();this.musicBus.connect(this.muffle);
+      this.low=ctx.createBiquadFilter?.();
+      if(this.low){
+        this.low.type="lowpass";this.low.frequency.value=ctx.sampleRate*.48;this.low.Q.value=.35;
+        this.muffle.connect(this.low);this.low.connect(this.masterBus);
+      }else this.muffle.connect(this.masterBus);
+      this.masterBus.connect(ctx.destination);
+      this.ambience="campfire";this.tracks=new Map();
     }
     volume(mix,instant=false){
       const now=this.ctx.currentTime;
@@ -143,7 +151,55 @@
         this.noise(row.level,t,4.2,.46,132,2.1,.64);row.next=t+.69;
       }
     }
+    submerge(depth){
+      if(this.depth===depth)return;
+      const t=this.ctx.currentTime;
+      this.depth=depth;
+      this.muffle.gain.setTargetAtTime(1-.84*depth,t,.036);
+      this.low?.frequency.setTargetAtTime(this.ctx.sampleRate*.48*(360/(this.ctx.sampleRate*.48))**depth,t,.038);
+    }
+    menuClick(){
+      const now=this.ctx.currentTime;
+      if(now-(this.clicked??-1)<.055)return;
+      this.clicked=now;
+      const bank=this.tracks.get("powers")?.buffer;
+      if(!bank){this.voice(this.effectsBus,now,1070,390,.054,.084,"sine",.002);return;}
+      const s=this.ctx.createBufferSource(),g=this.ctx.createGain();
+      s.buffer=bank;s.playbackRate.value=1.55;g.gain.value=.29;
+      s.connect(g);g.connect(this.effectsBus);
+      s.onended=()=>{s.disconnect();g.disconnect();};s.start(now,.04,.245);
+    }
+    stopCharge(){
+      const row=this.charge;if(!row)return;
+      this.charge=null;
+      row.gain.gain.setTargetAtTime(0,this.ctx.currentTime,.015);
+      row.sources.forEach(s=>s.stop(this.ctx.currentTime+.07));
+      setTimeout(()=>{row.gain.disconnect();row.pan.disconnect();},100);
+    }
+    chargeSound(r,p,yaw){
+      const ctx=this.ctx,E=root.ShiftEngine,h=r.players[0],mode=h.chargeMode;
+      const clips={dash:[1],rocket:[2],breach:[2,5],climb:[3],drop:[3],blade:[4]};
+      const dx=h.x-p.x,dz=h.z-p.z,dy=E.floorY(r.terrain,h)-E.floorY(r.terrain,p);
+      const d=Math.hypot(dx,dz,dy),bank=this.tracks.get("powers")?.buffer;
+      if(this.charge?.mode!==mode||d>20)this.stopCharge();
+      if(!bank||!clips[mode]||d>20)return;
+      if(!this.charge){
+        const pan=ctx.createStereoPanner(),gain=ctx.createGain(),sources=[];
+        gain.gain.value=0;gain.connect(pan);pan.connect(this.effectsBus);
+        for(const i of clips[mode]){
+          const s=ctx.createBufferSource();s.buffer=bank;s.loop=true;
+          s.loopStart=i*1.25;s.loopEnd=s.loopStart+[0,.76,.93,1.09,.96,.66][i];
+          s.playbackRate.value=mode==="drop"?1.43:mode==="blade"?.88:1;
+          s.connect(gain);s.start(ctx.currentTime,s.loopStart);sources.push(s);
+        }
+        this.charge={mode,gain,pan,sources};
+      }
+      const boost=r.chaseTarget!=null&&(p.id===0||p.id===r.chaseTarget)?1.15:1;
+      this.charge.pan.pan.setTargetAtTime(.83*(dx*Math.cos(yaw)-dz*Math.sin(yaw))/Math.max(.5,d),ctx.currentTime,.03);
+      this.charge.gain.gain.setTargetAtTime(.67*(1-.82*d/20)*boost,ctx.currentTime,.025);
+    }
     stopWorld(){
+      this.stopCharge();this.submerge(0);
       if(this.hatch){this.hatch.level.disconnect();this.hatch.pan.disconnect();this.hatch=null;}
       for(const pan of this.shots)pan.disconnect();
       this.shots.clear();this.nextGroan.clear();this.nextWeb.clear();
@@ -289,12 +345,13 @@
       }
     }
     prepareTheme(kind){
-      if(!["thing","prototype","mother","prince"].includes(kind))return;
+      const chase=["thing","prototype","mother","prince"].includes(kind);
+      if(!chase&&!["night1","night2","night3","night4","powers","campfire"].includes(kind))return;
       this.tracks??=new Map();
       if(this.tracks.has(kind))return this.tracks.get(kind).loading;
       const track={buffer:null};
       this.tracks.set(kind,track);
-      track.loading=fetch("./"+kind+"-chase.wav").then(async response=>{
+      track.loading=fetch("./"+kind+(chase?"-chase":"")+".wav").then(async response=>{
         if(!response.ok||response.status===204)return;
         const buffer=await this.ctx.decodeAudioData(await response.arrayBuffer());
         if(buffer.duration>=1)track.buffer=buffer;
@@ -302,10 +359,17 @@
       return track.loading;
     }
     music(scene,killer=null,quiet=false){
-      this.bed=this.changeTrack(this.bed,scene,scene==="lobby"?.62:quiet?.29:killer?.40:.72);
+      const bg=scene==="lobby"?"campfire":this.ambience;
+      const recording=this.tracks.get(bg)?.buffer;
+      this.bed=this.changeTrack(this.bed,recording?bg:scene,recording?(scene==="lobby"?.32:quiet?.075:killer?.058:.185):.30);
+      if(recording&&!this.bed.source){
+        const s=this.bed.source=this.ctx.createBufferSource();
+        s.buffer=recording;s.loop=true;s.loopEnd=recording.duration;s.connect(this.bed.bus);
+        s.onended=()=>s.disconnect();s.start();
+      }
       const theme=this.tracks?.get(killer)?.buffer;
-      this.score=this.changeTrack(this.score,theme?killer+"-chase":killer,theme ? .46 : killer ? .65 : 0);
-      this.schedule(this.bed,this.ambient);
+      this.score=this.changeTrack(this.score,theme?killer+"-chase":killer,(theme ? .46 : killer ? .65 : 0)*.75);
+      if(!recording)this.schedule(this.bed,this.ambient);
       if(!theme){this.schedule(this.score,this.chase);return;}
       if(this.score.source)return;
       const source=this.score.source=this.ctx.createBufferSource();
@@ -315,6 +379,7 @@
       source.start();
     }
     update(round,listener,yaw){
+      this.chargeSound(round,listener,yaw);
       const ctx=this.ctx,now=ctx.currentTime,E=root.ShiftEngine;
       round.terrain.relays.forEach((place,i)=>{
         const state=round.relays[i],p=state.progress,d=E.dist(listener,place);

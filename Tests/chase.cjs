@@ -28,7 +28,7 @@ async function run(){
  sound.music('match','prince');
  sound.music('match','prince');
  assert.equal(started.length,1);
- assert.equal(started[0].bus,sound.score.bus);
+ assert.equal(started[0].bus,sound.score.bus);assert.equal(sound.score.level,.46*.75);
  assert.equal(started[0].loop,true);assert.equal(started[0].loopEnd,48);
  assert.equal(started[0].loopStart,0);
  sound.music('match',null);

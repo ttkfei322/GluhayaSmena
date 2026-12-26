@@ -28,7 +28,12 @@ async function run(mode){
    const b=Buffer.from(await res.arrayBuffer());
    A.equal(b.readUInt32LE(40)/b.readUInt32LE(28),kind==="thing"?33:34.5);
  }
+ if(mode===0)for(const kind of ["campfire","night1","night2","night3","night4","powers"]){
+   const res=await fetch(base+kind+".wav");A.equal(res.status,200);
+   const b=Buffer.from(await res.arrayBuffer());A.equal(b.toString("ascii",0,4),"RIFF");
+ }
  await post("start",host);await wait(320);
+ A.equal(snapshots[0].at(-1).soundtrack,snapshots[1].at(-1).soundtrack);
  for(const arr of snapshots)A(arr.at(-1).time<0);
  await wait(4000);
  const s=snapshots.map(a=>a.at(-1));if(mode>=3){

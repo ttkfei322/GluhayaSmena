@@ -22,3 +22,8 @@ for(const name of ["prince","thing","prototype","mother"]){
   const filename=name+"-chase.wav";
   deploy("Data",filename,fs.readFileSync(path.join(__dirname,"..","Server",filename)));
 }
+
+for(const name of ["campfire","night1","night2","night3","night4","powers"]){
+  const filename=name+".wav";
+  deploy("Data",filename,fs.readFileSync(path.join(__dirname,"..","Server",filename)));
+}

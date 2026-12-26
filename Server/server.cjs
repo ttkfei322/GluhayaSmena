@@ -123,9 +123,9 @@ async function request(req,res){
     res.writeHead(200,{"Content-Type":"text/html; charset=utf-8","Cache-Control":"no-cache","X-Content-Type-Options":"nosniff"});
     res.end(page);return;
   }
-  const theme=/^\/(thing|prototype|mother|prince)-chase\.wav$/.exec(address.pathname);
+  const theme=/^\/((?:thing|prototype|mother|prince)-chase|campfire|night[1-4]|powers)\.wav$/.exec(address.pathname);
   if(req.method==="GET"&&theme){
-    const filename=theme[1]+"-chase.wav";
+    const filename=theme[1]+".wav";
     // The Windows host shares its solo client's soundtrack. Standalone hosts use their own copy.
     const file=[path.join(__dirname,filename),path.join(__dirname,"..","Data",filename)].find(p=>fs.existsSync(p));
     if(!file){res.writeHead(204,{"Cache-Control":"no-store"});res.end();return;}

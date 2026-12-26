@@ -28,7 +28,7 @@ internal sealed class StationWindow : Form
     FormWindowState previousState;
     FormBorderStyle previousBorder;
     Rectangle previousBounds;
-    bool previousTopMost;
+    bool previousTopMost, inMatch;
 
     void SetFullscreen(bool enabled)
     {
@@ -43,7 +43,7 @@ internal sealed class StationWindow : Form
             WindowState = FormWindowState.Normal;
             FormBorderStyle = FormBorderStyle.None;
             Bounds = screen.Bounds;
-            TopMost = true;
+            TopMost = inMatch;
         } else {
             TopMost = previousTopMost;
             FormBorderStyle = previousBorder;
@@ -64,6 +64,7 @@ internal sealed class StationWindow : Form
         game.Dock = DockStyle.Fill;
         Controls.Add(game);
         Shown += async delegate {
+            SetFullscreen(true);
             try {
                 string profile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"GlukhayaSmena","Player");
                 var environment = await CoreWebView2Environment.CreateAsync(null,profile);
@@ -79,10 +80,23 @@ internal sealed class StationWindow : Form
                     if(!Uri.TryCreate(e.Uri,UriKind.Absolute,out uri) || uri.GetLeftPart(UriPartial.Authority)!=current.GetLeftPart(UriPartial.Authority))e.Cancel=true;
                 };
                 core.NewWindowRequested += delegate(object sender, CoreWebView2NewWindowRequestedEventArgs e){e.Handled=true;};
+                var lastModel=Path.Combine(profile,"last-model.txt");
                 core.WebMessageReceived += delegate(object sender, CoreWebView2WebMessageReceivedEventArgs e){
                     if(e.Source!=current.AbsoluteUri)return;
                     string message;
                     try { message=e.TryGetWebMessageAsString(); } catch(ArgumentException) { return; }
+                    if(message.StartsWith("shift:last:")){
+                        try {
+                            if(message=="shift:last:query" && File.Exists(lastModel))
+                                core.PostWebMessageAsString("shift:last:"+File.ReadAllText(lastModel));
+                            else if(Regex.IsMatch(message,@"^shift:last:(?:-[1-4]|[0-3])$"))
+                                File.WriteAllText(lastModel,message.Substring(11));
+                        } catch(IOException) {} catch(UnauthorizedAccessException) {}
+                    }
+                    if(message=="shift:match" || message=="shift:menu"){
+                        inMatch=message=="shift:match";
+                        if(fullscreen) TopMost=inMatch;
+                    }
                     if(message=="lan")BeginInvoke(new Action(NetworkMenu));
                     if(message=="shift:quit")BeginInvoke(new Action(Close));
                     if(message=="shift:fullscreen:toggle")SetFullscreen(!fullscreen);
@@ -99,7 +113,7 @@ internal sealed class StationWindow : Form
             if(host!=null){try{if(!host.HasExited)host.Kill();}catch(InvalidOperationException){}host.Dispose();}
         };
     }
-    void Open(Uri uri){current=uri;game.CoreWebView2.Navigate(uri.AbsoluteUri);}
+    void Open(Uri uri){inMatch=false;TopMost=false;current=uri;game.CoreWebView2.Navigate(uri.AbsoluteUri);}
     static bool LocalAddress(IPAddress ip)
     {
         if(ip.AddressFamily!=AddressFamily.InterNetwork)return false;
