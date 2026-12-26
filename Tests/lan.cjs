@@ -26,6 +26,12 @@ async function run(mode){
    for(const arr of snapshots){const r=arr.at(-1);A.equal(r.players[0].blade.target,1);A.equal(r.players[1].hp,1);A(arr.some(m=>m.players[0].blade.mode==="fly"))}
    await wait(3600);
    await post("input",{...host,sequence:6,input:{recallPress:1}});await wait(420);
+   if(mode===3){
+     const track=await fetch(base+"prince-chase.wav");
+     A.equal(track.status,200);A.equal(track.headers.get("content-type"),"audio/wav");
+     const audio=Buffer.from(await track.arrayBuffer());
+     A.equal(audio.readUInt32LE(40)/audio.readUInt32LE(28),48);
+   }
    if(mode===4){
      await wait(1600);
      for(const arr of snapshots){
@@ -37,7 +43,9 @@ async function run(mode){
      console.log("prince auto carry, two clients OK");return;
    }
    for(const arr of snapshots){const r=arr.at(-1);A.equal(r.players[0].blade.mode,"pull");A(r.players[1].z<32.8&&r.players[1].z>31.85)}
-   await wait(3300);
+   await wait(3650);
+   const rolls=snapshots.map(frames=>frames.find(m=>m.players[0].blade.mode==="catch").players[0].blade.rare);
+   A.equal(typeof rolls[0],"boolean");A.equal(rolls[0],rolls[1]);
    for(const arr of snapshots)A.equal(arr.at(-1).players[0].blade.mode,"hand");
    console.log("prince throw and recall, two clients OK");return;
  }

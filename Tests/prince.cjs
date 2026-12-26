@@ -33,7 +33,7 @@ for(const hz of [30,60,120]){
    A.equal(v.hp,1);A.equal(b.mode,"stuck");A.equal(b.count,i);A(E.boundVictim(r,v));
    tick(r,232);tick(r,1,{crouch:true});
    A.equal(b.mode,"pull");near(v.z,41-1.5/60);
-   tick(r,119);near(v.z,38);tick(r,23);A.equal(b.mode,"catch");tick(r,70);A.equal(b.mode,"hand");
+   tick(r,119);near(v.z,38);tick(r,23);A.equal(b.mode,"catch");tick(r,95);A.equal(b.mode,"hand");
  }
  A.equal(r.events.filter(e=>e.type==="steel").length,1);
  tick(r,33,{aim:true});near(b.lift,4);
@@ -211,3 +211,46 @@ console.log("4 s intro, no match activity until frame 241 OK");
  }
  console.log("Both clients interpolate 30 Hz intro snapshots and resume play OK");
 }
+
+// Picking up this carrier takes the blade immediately, even during recall cooldown.
+// Picking up another survivor must not teleport a different carrier's blade.
+for(const id of [1,2]){
+ const r=arena(),[h,v]=r.players,b=h.blade;
+ Object.assign(v,{x:52,z:32.7,hp:0,status:"down"});
+ Object.assign(b,{mode:"stuck",target:id,ready:4,count:3,vx:0,vy:-2,vz:25});
+ tick(r,1,{use:true});
+ A.equal(h.pickup.id,1);A.equal(b.mode,id===1?"hand":"stuck");
+ A.equal(b.target,id===1?null:2);A.equal(b.count,3);
+ A.equal(r.events.filter(e=>e.type==="catchBlade").length,id===1?1:0);
+ tick(r,119);A.equal(h.carry,1);A(!h.pickup);
+ A.equal(b.mode,id===1?"hand":"stuck");
+}
+console.log("Pickup takes only the victim's sword on the first frame OK");
+function returning(roll,hz){
+ const r=arena(),h=r.players[0],s=h.blade;
+ Object.assign(s,{mode:"land",x:52,z:37,y:0,vx:0,vy:-5,vz:25,impact:"ground"});
+ const orig=Math.random;
+ try{
+   Math.random=()=>roll;
+   tick(r,1,{recallPress:1},hz);
+ }finally{Math.random=orig}
+ A.equal(s.mode,"back");A.equal(s.rare,roll<.01);
+ const snapshot=JSON.parse(JSON.stringify(E.view(r)));
+ A.equal(snapshot.players[0].blade.rare,s.rare);
+ for(let i=0;i<hz&&s.mode==="back";i++)tick(r,1,{},hz);
+ A.equal(s.mode,"catch");A.equal(s.rare,roll<.01);
+ return r;
+}
+for(const hz of [30,60,120]){
+ for(const roll of [.009999,.01]){
+   const r=returning(roll,hz),h=r.players[0],s=h.blade;
+   tick(r,hz,{move:1},hz);near(h.z,35.8);
+   tick(r,hz/2-1,{hit:true},hz);A.equal(s.mode,"catch");A(!h.attackTime);
+   tick(r,1,{strikePress:1},hz);A.equal(h.attackMode,"lunge");A.equal(s.rare,false);
+ }
+ const r=returning(0,hz),h=r.players[0],s=h.blade;
+ tick(r,1.5*hz,{},hz);A.equal(s.mode,"hand");A.equal(s.rare,true);
+ tick(r,hz-1,{move:1},hz);A.equal(s.rare,true);
+ tick(r,1,{move:1},hz);near(h.z,36.6);A.equal(s.rare,false);
+}
+console.log("1% roll, 1.5 s attack + speed unlock, 2.5 s cosmetic finish OK");

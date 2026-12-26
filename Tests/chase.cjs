@@ -9,7 +9,7 @@ const ctx={
  createGain(){return {gain:{setTargetAtTime(){}},connect(){},disconnect(){}}},
  createBufferSource(){return {connect(bus){this.bus=bus},disconnect(){},start(){started.push(this)},stop(t){stopped.push(t)}}},
  async decodeAudioData(){
-   return {duration:40,numberOfChannels:1,sampleRate:100,length:4000,getChannelData:()=>new Float32Array(4000)};
+   return {duration:48,numberOfChannels:1,sampleRate:100,length:4800,getChannelData:()=>new Float32Array(4800)};
  }
 };
 async function run(){
@@ -29,8 +29,8 @@ async function run(){
  sound.music('match','prince');
  assert.equal(started.length,1);
  assert.equal(started[0].bus,sound.score.bus);
- assert.equal(started[0].loop,true);assert.equal(started[0].loopEnd,40);
- assert.equal(started[0].loopStart,.14);
+ assert.equal(started[0].loop,true);assert.equal(started[0].loopEnd,48);
+ assert.equal(started[0].loopStart,0);
  sound.music('match',null);
  assert.equal(stopped.length,1);
  sound.music('match','prince');sound.stop();

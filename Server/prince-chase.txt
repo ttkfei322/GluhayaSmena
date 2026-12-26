@@ -1,1 +1,1 @@
-Optional track for the Fallen Prince. Add prince-chase.wav beside server.cjs before building the container.
+Fallen Prince chase theme. Original instrumental, 160 BPM, 32 bars (48 seconds). Keep prince-chase.wav beside server.cjs. Source/build.cjs copies this track to the desktop client.

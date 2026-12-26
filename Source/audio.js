@@ -294,16 +294,8 @@
         if(!response.ok||response.status===204)return;
         const buffer=await this.ctx.decodeAudioData(await response.arrayBuffer());
         if(buffer.duration<1)return;
-        // Blend the outgoing tail into the pickup so repeated chases have no hard seam.
-        const n=Math.min(Math.floor(buffer.length/10),Math.round(buffer.sampleRate*.14));
-        for(let i=0;i<buffer.numberOfChannels;i++){
-          const samples=buffer.getChannelData(i);
-          for(let j=0;j<n;j++){
-            const t=j/n,k=buffer.length-n+j;
-            samples[k]=samples[k]*Math.cos(t*Math.PI/2)+samples[j]*Math.sin(t*Math.PI/2);
-          }
-        }
-        this.princeTheme={buffer,loopStart:n/buffer.sampleRate};
+        // The bundled 160 BPM loop is exactly 32 bars. Keep the first downbeat.
+        this.princeTheme={buffer,loopStart:0};
       }).catch(()=>{ /* A missing or unreadable local soundtrack keeps the default chase. */ });
       return this.princeLoad;
     }

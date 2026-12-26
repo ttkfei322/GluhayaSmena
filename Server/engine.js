@@ -5,7 +5,7 @@
   const {width,depth,generate,surface}=mapSource;
   const config=Object.freeze({
     introTime:4,
-    sword:Object.freeze({speed:25,range:12,height:1.65,throwTime:.18,pull:1.5,pullTime:2,hunt:2,inspectSpeed:3.8,inspectTime:1.15,returnSpeed:25,grab:.86,snatchTime:2,fallTime:.35,stagger:1,ramp:2,half:1.5,wave:35}),
+    sword:Object.freeze({speed:25,range:12,height:1.65,throwTime:.18,pull:1.5,pullTime:2,hunt:2,inspectSpeed:3.8,inspectTime:1.5,rareTime:2.5,returnSpeed:25,grab:.86,snatchTime:2,fallTime:.35,stagger:1,ramp:2,half:1.5,wave:35}),
     width,depth, relayBase:Object.freeze({w:1.85,d:1.6}),survivorSpeed:4, get hunterSpeed(){return this.survivorSpeed*1.15;}, walkSpeed:2.2,
     pulseWindup:.8,pulseWindupSpeed:.80,pulseSpeed:18, pulseDuration:13.2/18, pulseCooldown:10, pulseRange:20, followupWindow:1.5, followupDistance:8, rocketSpeed:60,rocketCooldown:8,abilitySlowTime:1,abilitySlowFactor:.80,
     mother:Object.freeze({speed:4.4,prepareSpeed:3.8,wallRange:15,cooldown:6,wallPrepare:1,wallFlight:.32,dropRange:18,dropPrepare:.30,dropFlight:.50,radius:3,webSpeed:.95,brushSpeed:3.7,webTime:5,eye:.94}),
@@ -553,6 +553,7 @@
     return base+adjustment;
   }
   function startAttack(round,hunter,type,solid){
+    if(hunter.blade)hunter.blade.rare=false;
     hunter.cutAt=null;hunter.attackMode=type;hunter.attackYaw=type==="lunge"?aimLunge(round,hunter,solid):hunter.cameraYaw;
     if(type!=="lunge"){
       hunter.pulseStep=type==="pulse"?1:hunter.pulseStep+1;
@@ -1269,6 +1270,11 @@
     if(type==="carry"){
       if(!target||target.status!=="down"||p.blindUntil>round.time)return;
       if(p.followupUntil)finishPulseSeries(round,p,false);
+      // Collect only a blade embedded in this victim, even before Ctrl is ready.
+      if(p.blade?.mode==="stuck"&&p.blade.target===i){
+        Object.assign(p.blade,{mode:"hand",target:null,ready:0,rare:false});
+        event(round,"catchBlade",{x:p.x,z:p.z});
+      }
       p.pickup={id:i,at:round.time-dt,yaw:dist(p,target)>.05?Math.atan2(target.x-p.x,target.z-p.z):p.yaw};
       p.perk.aiming=false;
       target.gaitBlend=0;target.running=false;
@@ -1862,6 +1868,8 @@
     s.returnAxis=axis.map(v=>v/length);
     const inset=s.mode==="land"?2.21-2.67*.4:1.32;
     s.x-=s.returnAxis[0]*inset;s.y-=s.returnAxis[1]*inset;s.z-=s.returnAxis[2]*inset;
+    // Roll once in the authoritative simulation, before the flight. Clients never roll.
+    s.rare=Math.random()<.01;
     s.mode="back";s.target=null;s.returnAt=r.time;
     s.returnDistance=Math.hypot(goal.x-s.x,goal.y-s.y,goal.z-s.z);
   }
@@ -1869,6 +1877,7 @@
     const s=h.blade,t=r.time,c=config.sword;
     if(s.snatch&&(h.carry!==s.snatch.id||t-s.snatch.at>=c.snatchTime-1e-8))s.snatch=null;
     if(s.mode==="catch"&&t-s.caught>=c.inspectTime-1e-8)s.mode="hand";
+    if(s.rare&&s.mode==="hand"&&t-s.caught>=c.rareTime-1e-8)s.rare=false;
     if(s.mode==="landed"&&t-s.impactAt>=c.stagger-1e-8)s.mode="hand";
     if(h.recovery&&t-h.recovery.ended>=h.recovery.duration-1e-8)h.recovery=null;
   }
@@ -1909,6 +1918,7 @@
     }
     const rage=s.count===4;
     if(free&&s.mode==="hand"&&input.aim&&!released&&!input.use&&s.rest<=t){
+      s.rare=false;
       s.aim=Math.min(1,s.aim+dt/(rage?.48:.29));h.chargeMode=rage?"wrath":"blade";
       s.queued||=confirm||h.bot;
       if(rage)s.lift=princeLift(r,h)*s.aim;
@@ -2225,6 +2235,8 @@
       if(p.id&&p.moved&&!input.walk&&mobile(p))p.noise=.68;
 
     }
+    if(hunter.blade?.mode==="hand"&&hunter.blade.rare&&
+      (hunter.action||hunter.pickup||hunter.vault||hunter.perkTravel||hunter.stun))hunter.blade.rare=false;
     advancePrince(round,dt);
     if(round.rockets.length)advanceRockets(round,dt);
     const previousTarget=round.chaseTarget;

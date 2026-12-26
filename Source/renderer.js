@@ -921,14 +921,14 @@
         p.power=smoothStep(t,.94,1.87)*(.78+.22*smoothStep(t,1.98,2.28));
         p.offline=1-smoothStep(t,1.22,2.92);
       }else if(p.blade){
-        const caught=2.57,b=p.blade={...p.blade,called:.85,caught,returnAt:.46,
+        const caught=2.36,b=p.blade={...p.blade,rare:false,called:.36,caught,returnAt:.18,
           mode:t<caught?"back":t<caught+config.sword.inspectTime?"catch":"hand"};
         if(t<caught){
-          const a=ShiftEngine.returnTarget(r,p),side=1-smoothStep(t,.52,caught);
+          const a=ShiftEngine.returnTarget(r,p),side=1-smoothStep(t,.24,caught);
           const f=Math.sin(side*Math.PI);
-          b.x=a.x+4.1*Math.cos(p.yaw)*side+.74*Math.sin(p.yaw)*f;
-          b.z=a.z-4.1*Math.sin(p.yaw)*side+.74*Math.cos(p.yaw)*f;
-          b.y=a.y+.52*f-.43*side;b.returnDistance=4.14;
+          b.x=a.x+3.36*Math.cos(p.yaw)*side-.32*Math.sin(p.yaw)*f;
+          b.z=a.z-3.36*Math.sin(p.yaw)*side-.32*Math.cos(p.yaw)*f;
+          b.y=a.y+.52*f-.43*side;b.returnDistance=3.4;
           b.returnAxis=[Math.cos(p.yaw),.08,-Math.sin(p.yaw)];
         }
       }
@@ -937,7 +937,7 @@
     const round={...r,players:actors,time:t,effectTime:t},p=actors[id];
     const y=p.cinematicY??ShiftEngine.floorY(r.terrain,p);
     const settle=smoothStep(t,3.19,4),spin=.58*u+.42*smoothStep(u,0,1);
-    const angle=look.yaw+Math.PI+2*Math.PI*spin;
+    const angle=look.yaw+Math.PI*spin;
     const tall=!id&&p.killer!=="mother",high=tall?1.31:id?.97:.98;
     const a={x:p.x,y:y+high+settle*((id?1.41:1.77)-high),z:p.z};
     const radius=(id?2.94:p.mother?5.25:4.16)+.31*Math.cos(u*Math.PI*2);
@@ -1806,16 +1806,42 @@
     return {point,age,tilt:sa,clasp:reach*(1-smoothStep(age,1.37,1.86)),
       neck:point(.035,1.428,.116),dip:(grab.down?.58:.19)*reach*(1-rise)};
   }
-  const receiveAxis=[.27,.49,.83];
+  const receiveAxis=[.27,.49,.83],wrongAxis=norm([.65,-.16,-.74]),edgeGrab=1.04;
+  // The physics socket stays at the palm. On the rare catch, the edge reaches
+  // that socket instead of the hilt. Both views use the same release times.
+  function awkwardCatch(t,rest,restDir){
+    const mix=(a,b,k)=>a.map((v,i)=>v+(b[i]-v)*k);
+    const hold=smoothStep(t,0,.39),toss=smoothStep(t,.42,.90);
+    const arc=Math.sin(toss*Math.PI),jolt=Math.sin(hold*Math.PI);
+    const reach=smoothStep(t,.43,.90),transfer=smoothStep(t,1.56,1.94);
+    const close=smoothStep(t,1.66,1.98),release=smoothStep(t,1.98,2.25);
+    const lower=smoothStep(t,2.03,config.sword.rareTime);
+    const flinch=smoothStep(t,.62,.93)*(1-smoothStep(t,1.44,1.71));
+    const shake=flinch*Math.sin((t-.76)*29);
+    const touch=mix(ShiftEngine.catchGrip,[.39,1.44,.74],hold);
+    touch[1]-=.093*jolt;touch[2]-=.075*jolt;
+    const edge=norm(mix(wrongAxis,[.96,-.16,-.22],hold));
+    const from=touch.map((v,i)=>v-edge[i]*edgeGrab);
+    const cradle=[-.339,1.436,.772],pass=[.056,1.445,.75];
+    const g=mix(mix(mix(from,cradle,toss),pass,transfer),rest,lower);
+    g[1]+=.31*arc-.062*Math.sin(Math.PI*smoothStep(t,.9,1.14));g[2]+=.14*arc;
+    const dir=mix(mix(mix(edge,[.63,.515,.62],toss),[-.324,.517,.741],transfer),restDir,lower);
+    dir[1]+=.39*arc;dir[2]+=.39*Math.sin(lower*Math.PI);
+    const free=[.388+.074*shake,1.44+.084*flinch-.097*shake,.751+.069*shake];
+    const right=mix(mix(touch,free,smoothStep(t,.445,.70)),g,close);
+    const left=g.map((v,i)=>v-norm(dir)[i]*.145*close);
+    return {g,dir,right,left,strength:reach*(1-release),shake,open:smoothStep(t,.47,.68)*(1-close)};
+  }
   function bladeFlight(r,h){
     const s=h.blade,pos=[s.x,s.y,s.z],cs=Math.cos(h.yaw),sn=Math.sin(h.yaw);
     const goal=ShiftEngine.returnTarget(r,h);
     const distance=Math.hypot(s.x-goal.x,s.y-goal.y,s.z-goal.z);
     const settle=1-smoothStep(distance,0,Math.min(3.2,s.returnDistance||1));
-    const [x,y,z]=receiveAxis,finish=[cs*x+sn*z,y,cs*z-sn*x];
+    const [x,y,z]=s.rare?wrongAxis:receiveAxis,finish=[cs*x+sn*z,y,cs*z-sn*x];
     const start=s.returnAxis??finish;
     const axis=norm(start.map((v,k)=>v*(1-settle)+finish[k]*settle+(k===1?.34:0)*Math.sin(Math.PI*settle)));
-    return {grip:pos,axis,settle,distance};
+    const grip=s.rare?pos.map((v,i)=>v-axis[i]*edgeGrab*settle):pos;
+    return {grip,axis,settle,distance};
   }
   function wrathPose(h,t){
     const s=h?.blade;
@@ -1906,7 +1932,9 @@
     }
     let g=first?[.507+.022*sway,1.416+.014*move*Math.cos(phase*2),.798]:[.53,1.06+.066*sway,.02-.206*sway],
         dir=first?[.58,-.71,-.26]:[.098,-.456,-.888];
-    const rest=g,restDir=dir;
+    const rest=g,restDir=dir,ageCaught=clock-s.caught;
+    const rare=s.rare&&!film&&!p.pickup&&!p.board&&(s.mode==="catch"||s.mode==="hand")&&ageCaught<config.sword.rareTime
+      ?awkwardCatch(Math.max(0,ageCaught),rest,restDir):null;
     if(p.attackMode==="lunge"||wiping||miss){
       const swing=smoothStep(k,.13,.98),weight=smoothStep(k,0,.14)*(miss?1-smoothStep(after,.11,recovery.duration):1);
       const end=[-.377,1.235,.814];
@@ -1937,6 +1965,8 @@
         g=mix(g,[.102,1.647,1.13],thrust);g[0]+=.225*pull;g[1]+=.145*pull;g[2]-=.235*pull;
         dir=[.08*pull,.086+.195*pull+(first?0:Math.sin(p.cameraPitch)),1];
       }
+    }else if(rare){
+      ({g,dir}=rare);
     }else if(s.mode==="catch"){
       const u=(clock-s.caught)/config.sword.inspectTime;
       const inspect=smoothStep(u,.10,.46),lower=smoothStep(u,.61,1);
@@ -1968,7 +1998,8 @@
     for(const d of [-1,1]){
       const arm=W(d*(first?.395:.405),first?1.34:1.75,first?.092:.01);
       const other=mix(W(-.477,1.04-.048*sway,.166+.192*sway),vec(grip,axis.map(v=>v*.235)),both);
-      const hand=d===1?grip:lift?mix(other,lift.neck,lift.clasp):other;
+      const hand=rare?(d===1?pt(...rare.right):mix(other,pt(...rare.left),rare.strength)):
+        d===1?grip:lift?mix(other,lift.neck,lift.clasp):other;
       if(d<0&&lift&&lift.clasp>0){
         for(let j=0;j<4;j++){
           const finger=(x,y,z)=>[hand[0]+x*cs+z*sn,hand[1]+y,hand[2]+z*cs-x*sn];
@@ -1982,11 +2013,35 @@
       tube([arm,elbow,hand],[.124,.097,.083],coal);
       ball(elbow,.134,.131,.126,plate);
       for(let j=0;j<3;j++)tube([mix(elbow,hand,.09+j*.232),mix(elbow,hand,.4+j*.232)],[.15-j*.013,.113-j*.01],j===1?dusk:plate);
-      ball(hand,.103,.119,.122,dusk);
-      for(let j=-1;j<3;j++)ball(vec(hand,[0,j*.042,-.067]),.085,.024,.061,plate);
+
+      // All fingers follow the local forward vector, including vertical mouse look.
+      const reaching=s.mode==="pull"||s.mode==="back";
+      const open=d===1&&!film?(reaching?1:s.mode==="catch"?1-smoothStep(ageCaught,0,.085):0):0;
+      const spread=d===1?Math.max(open,rare?.open||0):0;
+      const origin=pt(0,0,0);
+      const digit=(x,y,z)=>pt(x,y,z).map((v,i)=>hand[i]+v-origin[i]);
+      ball(hand,.103,.119-.052*spread,.122-.028*spread,dusk);
+      if(spread){
+        const flex=(rare?.shake??0)*.087;
+        for(let j=0;j<4;j++){
+          const x=(j-1.5)*.047,run=(.116-.017*Math.abs(j-1))*spread;
+          const root=digit(x,.029,.056),joint=digit(x*1.29,.04+.036*spread,.104+run*.50);
+          const tip=digit(x*(1.15+.61*spread),.125*spread+flex-.027,.109+run*1.41);
+          tube([root,joint,tip],[.031,.028,.018],plate);
+          ball(joint,.029,.026,.027,edge);
+        }
+        tube([digit(-.047,0,.014),digit(-.119,.005,.075),digit(-.135,.015,.142)],[.044,.034,.023],plate);
+      }else if(d===1&&rare&&ageCaught<.47){
+        for(let j=-1;j<3;j++){
+          const x=(j-.5)*.044;
+          tube([digit(x,.04,.05),digit(x,.136,.045),digit(x,.117,-.061),digit(x,.064,-.09)],
+            [.032,.031,.026,.018],plate);
+        }
+      }else for(let j=-1;j<3;j++)ball(digit(0,-j*.042,.067),.085,.024,.061,plate);
     }
     if(s.mode==="hand"||s.mode==="wind"||s.mode==="catch"||s.mode==="slam"||s.mode==="landed"||film){
-      blackthorn(mesh,grip,axis,side,cast?4:s.count,first?.70+.30*(s.mode==="catch"?1-smoothStep(clock-s.caught,0,.3):0):1);
+      const full=rare?1-smoothStep(ageCaught,.43,.90):s.mode==="catch"?1-smoothStep(ageCaught,0,.3):0;
+      blackthorn(mesh,grip,axis,side,cast?4:s.count,first?.70+.30*full:1);
       const fling=smoothStep(wipe,.34,.47)*(1-smoothStep(wipe,.47,.71));
       if(fling)for(let i=0;i<11;i++){
         const dist=(first?.72:1.04)+.24*Math.sin(i),age=(wipe-.34)*4.8;
@@ -2030,10 +2085,10 @@
     const sword=s.mode==="back"?bladeFlight(r,h):null;
     const target=r.players[s.target];
     if(!sword&&!target)return;
-    const v=sword?{x:s.x+sword.axis[0]*.63,z:s.z+sword.axis[2]*.63}:target;
+    const v=sword?{x:sword.grip[0]+sword.axis[0]*.63,z:sword.grip[2]+sword.axis[2]*.63}:target;
     const age=(h.poseTime??r.time)-(sword?s.returnAt:s.called),d=ShiftEngine.dist(h,v)||1;
     const fx=(h.x-v.x)/d,fz=(h.z-v.z)/d;
-    const level=sword?s.y+sword.axis[1]*.63:ShiftEngine.floorY(r.terrain,v)+(v.status==="up"?1.14:.34);
+    const level=sword?sword.grip[1]+sword.axis[1]*.63:ShiftEngine.floorY(r.terrain,v)+(v.status==="up"?1.14:.34);
     const red=[1,.024,.047],core=[1,.265,.182],maroon=[.47,.007,.08];
     const weight=sword?smoothStep(age,0,.065)*smoothStep(sword.distance,.04,.68):smoothStep(age,0,.11);
     if(!weight)return;
@@ -2169,35 +2224,18 @@
       quad(P(a.end,-H),P(a.end,H),P(a.end,-H,.5),P(a.end,H,.5),red,.97);
       return;
     }
-    const {points,kind}=E.swordPath(r,p,p.yaw,p.cameraPitch);
+    // A single low-contrast guide for every surface, including moving targets.
+    const {points}=E.swordPath(r,p,p.yaw,p.cameraPitch);
     const tip=points.at(-1),d=Math.hypot(...tip.map((v,k)=>v-camera.eye[k]));
-    const hit=kind==="victim",col=hit?red:[1,.62,.089];
-    const draw=(a,b,w,c,alpha)=>quad(bias(a,w),bias(a,-w),bias(b,w),bias(b,-w),c,alpha);
+    const rose=[1,.39,.73];
     for(let i=1;i<points.length;i++){
-      const a=points[i-1],b=points[i],w=.001+.0018*i;
-      if(i===1&&points.length>2){
-        const origin=a.map((v,k)=>v+.34*(b[k]-v));
-        draw(origin,b,.0025,col,.83);
-        continue;
-      }
-      draw(a,b,w*1.72,[.15,.016,.047],.69);
-      draw(a,b,w,col,.98);draw(a,b,w*.34,ice,.97);
-      if(i%3===0){
-        const k=.014+i*.007;
-        for(const side of [-1,1])quad(bias(a,k*side),bias(a,.6*k*side),bias(b,k*side),bias(b,.6*k*side),ice,.92);
-      }
+      const a=points[i-1],b=points[i],w=.001+.00094*i;
+      quad(bias(a,w),bias(a,-w),bias(b,w),bias(b,-w),rose,i===1?.14:.29);
     }
-    const radius=Math.min(.54,Math.max(.036,d*.023));
+    const radius=Math.min(.31,Math.max(.024,d*.013));
     const marker=(i,k)=>bias(tip,Math.cos(i*Math.PI/16)*radius*k,Math.sin(i*Math.PI/16)*radius*k);
-    for(let i=0;i<32;i++){
-      quad(marker(i,.76),marker(i,1.19),marker(i+1,.76),marker(i+1,1.19),[.08,.005,.033],.7);
-      quad(marker(i,.84),marker(i,1.08),marker(i+1,.84),marker(i+1,1.08),col,1);
-      const f=1.28+.18*Math.sin(time*6);
-      if(i%8===0)mesh.flat([marker(i-1,f),marker(i,.57),marker(i+1,f)],ice,1);
-    }
-    if(["ground","floor","gallery"].includes(kind)){
-      mesh.ring(tip[0],tip[1]+.045,tip[2],.42,.42,0,col,.98,28);
-    }
+    for(let i=0;i<32;i++)
+      quad(marker(i,.86),marker(i,1),marker(i+1,.86),marker(i+1,1),rose,.38);
   }
   function requiem(mesh,f){
     const amount=smoothStep(f.t,4.76,6.52);
