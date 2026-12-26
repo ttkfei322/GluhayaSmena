@@ -68,7 +68,7 @@ for(const kind of ["boulder","cactus","tank","machine","crate","tree","wagon","b
  r.time=1;A.equal(E.wrathEffect(r),.5);r.time=2;A.equal(E.wrathEffect(r),0);
 }
 {
- const node=()=>({connect(){},disconnect(){},start(){},stop(){},gain:{setTargetAtTime(v){this.value=v}},pan:{setTargetAtTime(){}},playbackRate:{}});
+ const node=()=>({connect(){},disconnect(){},start(){},stop(){},gain:{setValueAtTime(){},linearRampToValueAtTime(){},setTargetAtTime(v){this.value=v}},pan:{setTargetAtTime(){}},playbackRate:{}});
  const audio=new ShiftSoundscape({currentTime:0,createGain:node,createStereoPanner:node,createBufferSource:node});
  const r=arena("station","prototype"),[h,v]=r.players;
  Object.assign(h,{x:30,z:30,chargeMode:"breach"});Object.assign(v,{x:30,z:50});
@@ -81,6 +81,37 @@ for(const kind of ["boulder","cactus","tank","machine","crate","tree","wagon","b
   h.chargeMode=mode;audio.chargeSound(r,h,0);A.equal(audio.charge.sources.length,1);
  }
  audio.stopWorld();A.equal(audio.charge,null);
+}
+{
+ const r=arena(),v=r.players[1],clicks=()=>E.view(r).events.filter(e=>e.type==="torchClick").length;
+ v.input=E.input({itemHeld:true});tick(r,62);A.equal(clicks(),1);
+ v.input=E.input();tick(r,3);A.equal(clicks(),1);
+ v.input=E.input({itemHeld:true});tick(r,3);A.equal(clicks(),2);
+ v.input=E.input();tick(r,2);v.item.charge=0;
+ v.input=E.input({itemHeld:true});tick(r,3);A.equal(clicks(),2);
+ v.item.kind="medkit";v.item.charge=1;tick(r,3);A.equal(clicks(),2);
+}
+// Holding, range changes, and duplicate snapshots must not retrigger a cue.
+for(const [kind,mode] of [["prototype","rocket"],["prototype","breach"],["thing","dash"],["mother","climb"],["prince","blade"]]){
+ const r=arena("station",kind),[h,v]=r.players;
+ h.breachAmmo=1;v.x=h.x+4;v.z=h.z;
+ const starts=[];
+ const node=()=>({connect(){},disconnect(){},stop(){},playbackRate:{},pan:{setTargetAtTime(){}},
+  gain:{setTargetAtTime(){},setValueAtTime(){},linearRampToValueAtTime(){}},
+  start(t,offset,duration){A.equal(this.loop,false);A(Math.abs(duration/this.playbackRate.value-.5)<1e-8);starts.push(this)}});
+ const audio=new ShiftSoundscape({currentTime:0,createGain:node,createStereoPanner:node,createBufferSource:node});
+ audio.tracks.set("powers",{buffer:{}});
+ const press=E.input(mode==="breach"?{breachAim:true}:{aim:true});
+ h.input=press;tick(r,2);A.equal(h.chargeCue.mode,mode);
+ const first=E.view(r).players[0].chargeCue.at,count=mode==="breach"?2:1;
+ audio.chargeSound(r,v,0);A.equal(starts.length,count);
+ for(const s of starts)s.onended();
+ for(let i=0;i<100;i++){tick(r,1);audio.chargeSound(r,v,0);}
+ A.equal(starts.length,count);A.equal(h.chargeCue.at,first);
+ h.input=E.input({});tick(r,2);h.input=press;tick(r,2);
+ A(h.chargeCue.at>first);audio.chargeSound(r,v,0);A.equal(starts.length,count*2);
+ v.x=h.x+21;audio.chargeSound(r,v,0);v.x=h.x+4;audio.chargeSound(r,v,0);
+ A.equal(starts.length,count*2);
 }
 for(const x of [33,45,39]){
  const r=E.create([0,2,3,4],42,"west"),p=r.players[1];

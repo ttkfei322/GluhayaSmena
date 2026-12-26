@@ -15,7 +15,7 @@
   let previewDrawn="",lastMarkers=0,drawScale=1,frameMean=1/60,scaleChecked=0;
   let deathStart=null;
   let sound=true,audio=null,soundscape=null,lastHeartbeat=-10,executionSeen=null,resultShown=false;
-  const volume={master:1,effects:1,music:1};
+  const volume={master:1,effects:.5,music:1};
   try{
     const saved=JSON.parse(localStorage.getItem("shift.volume"));
     for(const key of Object.keys(volume))if(Number.isFinite(saved?.[key]))volume[key]=Math.max(0,Math.min(1,saved[key]));
@@ -515,6 +515,7 @@
     }
     deathStart=null;$("lastLight").hidden=true;resultShown=false;lastHeartbeat=-10;$("pulseAnchor").hidden=true;
     gestureSeq=gesture=0;recallPress=0;usePress=0;strikePress=0;confirmPress=0;aimRelease=0;skillPress=0;skillRelease=0;
+    if(soundscape)soundscape.lastCharge=null;
     lastModel=id?round.players[id].hero:portraitFor(round.killer);
     saveSetting("shift.lastModel",lastModel);desktop?.postMessage("shift:last:"+lastModel);
     desktop?.postMessage("shift:match");
@@ -698,6 +699,10 @@
       }else if(names[entry.type]&&!alertNames[entry.type]&&entry.type!=="hold")message(names[entry.type],t);
       if((entry.type==="wrath"||entry.type==="catchBlade")&&sound&&!paused&&audio?.state==="running")
         soundscape.princeImpact(entry,round.players[watching??player.id],watching===null?look.yaw:round.players[watching].yaw);
+      if(entry.type==="torchClick"&&round.time-entry.time<.4&&sound&&!paused&&!document.hidden&&audio?.state==="running"){
+        const listener=round.players[watching??player.id];
+        soundscape.torchClick(entry,listener,watching===null?look.yaw:listener.yaw,round.terrain);
+      }
       if(entry.type==="power"){playTone(315,.36,.1,"triangle");playTone(474,.62,.06);}
       if(alertNames[entry.type]&&sound&&!paused&&!document.hidden&&audio?.state==="running")soundscape.alert(entry,round.players[watching??player.id],watching===null?look.yaw:round.players[watching].yaw);
       if(entry.type==="hit"&&entry.a===player.id)playTone(78,.21,.18,"triangle");

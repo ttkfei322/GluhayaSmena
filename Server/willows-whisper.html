@@ -3268,7 +3268,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     const hunter=round.players[0],survivors=round.players.slice(1);
     if(round.webAreas.length)round.webAreas=round.webAreas.filter(area=>area.until>round.time);
     if(round.webThreads.length)round.webThreads=round.webThreads.filter(thread=>round.time-thread[5]<20);
-    const startX=hunter.x,startZ=hunter.z;
+    const startX=hunter.x,startZ=hunter.z,priorCharge=hunter.chargeMode;
     if(hunter.blade)endPrinceLocks(round,hunter);
     if(hunter.followupUntil&&round.time>=hunter.followupUntil)finishPulseSeries(round,hunter,false,hunter.followupUntil);
     // Resolve the survivor's dodge before the controller or any projectile can hit this tick.
@@ -3281,6 +3281,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       solid=obstacles(round,floorLevel(p));
       p.gaitBlend=Math.max(0,(p.gaitBlend??0)-dt*4.8);
       p.running=false;
+      const wasLighting=p.item?.mode==="flashlight";
       if(p.item)p.item.mode="";
       if(p.fall>0){
         if(p.blade){p.blade.aim=0;p.blade.queued=false;}
@@ -3403,7 +3404,10 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       const itemWork=selectedItem&&selectedItem.type!=="flashlight"?selectedItem:null;
       const action=itemWork??normalAction;
       if(p.item){
-        if(selectedItem?.type==="flashlight"&&!(action&&(action.hold||fresh))&&!input.brush)updateFlashlight(round,p,dt);
+        if(selectedItem?.type==="flashlight"&&!(action&&(action.hold||fresh))&&!input.brush){
+          if(!wasLighting)event(round,"torchClick",{a:p.id,x:p.x,z:p.z,y:floorY(round.terrain,p)});
+          updateFlashlight(round,p,dt);
+        }
         else p.item.focus=0;
       }
       if(action&&(action.hold||fresh)){
@@ -3461,6 +3465,9 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     }
     if(hunter.blade?.mode==="hand"&&hunter.blade.rare&&
       (hunter.action||hunter.pickup||hunter.vault||hunter.perkTravel||hunter.stun))hunter.blade.rare=false;
+    // Keep the edge across network snapshots, even if a quick release is coalesced.
+    if(hunter.chargeMode&&hunter.chargeMode!==priorCharge)
+      hunter.chargeCue={mode:hunter.chargeMode,at:round.time};
     advancePrince(round,dt);
     if(round.rockets.length)advanceRockets(round,dt);
     const previousTarget=round.chaseTarget;
@@ -3689,31 +3696,66 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       s.connect(g);g.connect(this.effectsBus);
       s.onended=()=>{s.disconnect();g.disconnect();};s.start(now,.04,.245);
     }
+    torchClick(entry,listener,yaw,terrain){
+      const ctx=this.ctx,now=ctx.currentTime,own=listener.id===entry.a;
+      const d=own?0:Math.hypot(entry.x-listener.x,entry.z-listener.z,entry.y-root.ShiftEngine.floorY(terrain,listener));
+      if(d>=8)return;
+      const bus=own?this.effectsBus:this.spatial(entry,listener,yaw,.15);
+      const volume=(1-d/8)**1.35;
+      const bank=this.tracks.get("powers")?.buffer;
+      if(bank){
+        // Isolate the switch detent and its snap-back from the mechanical recording.
+        const s=ctx.createBufferSource(),g=ctx.createGain();
+        s.buffer=bank;s.playbackRate.value=1.12;
+        g.gain.setValueAtTime(0,now);g.gain.linearRampToValueAtTime(.61*volume,now+.003);
+        g.gain.setValueAtTime(.61*volume,now+.061);g.gain.linearRampToValueAtTime(0,now+.103);
+        s.connect(g);g.connect(bus);s.onended=()=>{s.disconnect();g.disconnect();};
+        s.start(now,.132,.117);
+      }else this.noise(bus,now,.066,.54*volume,3680,.76,.002);
+      this.voice(bus,now+.009,770,250,.044,.16*volume,"triangle",.001);
+    }
     stopCharge(){
       const row=this.charge;if(!row)return;
       this.charge=null;
       row.gain.gain.setTargetAtTime(0,this.ctx.currentTime,.015);
       row.sources.forEach(s=>s.stop(this.ctx.currentTime+.07));
-      setTimeout(()=>{row.gain.disconnect();row.pan.disconnect();},100);
+
     }
     chargeSound(r,p,yaw){
-      const ctx=this.ctx,E=root.ShiftEngine,h=r.players[0],mode=h.chargeMode;
+      const ctx=this.ctx,E=root.ShiftEngine,h=r.players[0];
+      const {mode,at}=h.chargeCue??{mode:h.chargeMode,at:null};
       const clips={dash:[1],rocket:[2],breach:[2,5],climb:[3],drop:[3],blade:[4]};
       const dx=h.x-p.x,dz=h.z-p.z,dy=E.floorY(r.terrain,h)-E.floorY(r.terrain,p);
       const d=Math.hypot(dx,dz,dy),bank=this.tracks.get("powers")?.buffer;
-      if(this.charge?.mode!==mode||d>20)this.stopCharge();
-      if(!bank||!clips[mode]||d>20)return;
-      if(!this.charge){
-        const pan=ctx.createStereoPanner(),gain=ctx.createGain(),sources=[];
-        gain.gain.value=0;gain.connect(pan);pan.connect(this.effectsBus);
+      const fresh=this.lastCharge?.at!==at||this.lastCharge?.mode!==mode;
+      if(fresh){
+        if(!bank)return;
+        this.lastCharge={mode,at};
+        this.stopCharge();
+        if(!clips[mode]||d>20||(at!=null&&r.time-at>.5))return;
+        const pan=ctx.createStereoPanner(),gain=ctx.createGain(),fade=ctx.createGain();
+        const now=ctx.currentTime,seconds=.5;
+        gain.gain.value=0;gain.connect(fade);fade.connect(pan);pan.connect(this.effectsBus);
+        fade.gain.setValueAtTime(1,now+seconds-.04);
+        fade.gain.linearRampToValueAtTime(0,now+seconds);
+        const row=this.charge={mode,gain,pan,fade,sources:[],pending:clips[mode].length};
         for(const i of clips[mode]){
-          const s=ctx.createBufferSource();s.buffer=bank;s.loop=true;
-          s.loopStart=i*1.25;s.loopEnd=s.loopStart+[0,.76,.93,1.09,.96,.66][i];
-          s.playbackRate.value=mode==="drop"?1.43:mode==="blade"?.88:1;
-          s.connect(gain);s.start(ctx.currentTime,s.loopStart);sources.push(s);
+          const s=ctx.createBufferSource(),rate=mode==="drop"?1.43:mode==="blade"?.88:1;
+          // The targeting click is near the end of its slot. Both breach layers share one onset.
+          const offset=i*1.25+(i===2?.41:0);
+          s.buffer=bank;s.loop=false;s.playbackRate.value=rate;
+          s.connect(gain);row.sources.push(s);
+          s.onended=()=>{
+            s.disconnect();
+            if(--row.pending)return;
+            gain.disconnect();fade.disconnect();pan.disconnect();
+            if(this.charge===row)this.charge=null;
+          };
+          s.start(now,offset,seconds*rate);
         }
-        this.charge={mode,gain,pan,sources};
       }
+      if(!this.charge)return;
+      if(d>20){this.stopCharge();return;}
       const boost=r.chaseTarget!=null&&(p.id===0||p.id===r.chaseTarget)?1.15:1;
       this.charge.pan.pan.setTargetAtTime(.83*(dx*Math.cos(yaw)-dz*Math.sin(yaw))/Math.max(.5,d),ctx.currentTime,.03);
       this.charge.gain.gain.setTargetAtTime(.67*(1-.82*d/20)*boost,ctx.currentTime,.025);
@@ -8779,7 +8821,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
   let previewDrawn="",lastMarkers=0,drawScale=1,frameMean=1/60,scaleChecked=0;
   let deathStart=null;
   let sound=true,audio=null,soundscape=null,lastHeartbeat=-10,executionSeen=null,resultShown=false;
-  const volume={master:1,effects:1,music:1};
+  const volume={master:1,effects:.5,music:1};
   try{
     const saved=JSON.parse(localStorage.getItem("shift.volume"));
     for(const key of Object.keys(volume))if(Number.isFinite(saved?.[key]))volume[key]=Math.max(0,Math.min(1,saved[key]));
@@ -9279,6 +9321,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
     }
     deathStart=null;$("lastLight").hidden=true;resultShown=false;lastHeartbeat=-10;$("pulseAnchor").hidden=true;
     gestureSeq=gesture=0;recallPress=0;usePress=0;strikePress=0;confirmPress=0;aimRelease=0;skillPress=0;skillRelease=0;
+    if(soundscape)soundscape.lastCharge=null;
     lastModel=id?round.players[id].hero:portraitFor(round.killer);
     saveSetting("shift.lastModel",lastModel);desktop?.postMessage("shift:last:"+lastModel);
     desktop?.postMessage("shift:match");
@@ -9462,6 +9505,10 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline-color:#ffa
       }else if(names[entry.type]&&!alertNames[entry.type]&&entry.type!=="hold")message(names[entry.type],t);
       if((entry.type==="wrath"||entry.type==="catchBlade")&&sound&&!paused&&audio?.state==="running")
         soundscape.princeImpact(entry,round.players[watching??player.id],watching===null?look.yaw:round.players[watching].yaw);
+      if(entry.type==="torchClick"&&round.time-entry.time<.4&&sound&&!paused&&!document.hidden&&audio?.state==="running"){
+        const listener=round.players[watching??player.id];
+        soundscape.torchClick(entry,listener,watching===null?look.yaw:listener.yaw,round.terrain);
+      }
       if(entry.type==="power"){playTone(315,.36,.1,"triangle");playTone(474,.62,.06);}
       if(alertNames[entry.type]&&sound&&!paused&&!document.hidden&&audio?.state==="running")soundscape.alert(entry,round.players[watching??player.id],watching===null?look.yaw:round.players[watching].yaw);
       if(entry.type==="hit"&&entry.a===player.id)playTone(78,.21,.18,"triangle");

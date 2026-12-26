@@ -169,31 +169,66 @@
       s.connect(g);g.connect(this.effectsBus);
       s.onended=()=>{s.disconnect();g.disconnect();};s.start(now,.04,.245);
     }
+    torchClick(entry,listener,yaw,terrain){
+      const ctx=this.ctx,now=ctx.currentTime,own=listener.id===entry.a;
+      const d=own?0:Math.hypot(entry.x-listener.x,entry.z-listener.z,entry.y-root.ShiftEngine.floorY(terrain,listener));
+      if(d>=8)return;
+      const bus=own?this.effectsBus:this.spatial(entry,listener,yaw,.15);
+      const volume=(1-d/8)**1.35;
+      const bank=this.tracks.get("powers")?.buffer;
+      if(bank){
+        // Isolate the switch detent and its snap-back from the mechanical recording.
+        const s=ctx.createBufferSource(),g=ctx.createGain();
+        s.buffer=bank;s.playbackRate.value=1.12;
+        g.gain.setValueAtTime(0,now);g.gain.linearRampToValueAtTime(.61*volume,now+.003);
+        g.gain.setValueAtTime(.61*volume,now+.061);g.gain.linearRampToValueAtTime(0,now+.103);
+        s.connect(g);g.connect(bus);s.onended=()=>{s.disconnect();g.disconnect();};
+        s.start(now,.132,.117);
+      }else this.noise(bus,now,.066,.54*volume,3680,.76,.002);
+      this.voice(bus,now+.009,770,250,.044,.16*volume,"triangle",.001);
+    }
     stopCharge(){
       const row=this.charge;if(!row)return;
       this.charge=null;
       row.gain.gain.setTargetAtTime(0,this.ctx.currentTime,.015);
       row.sources.forEach(s=>s.stop(this.ctx.currentTime+.07));
-      setTimeout(()=>{row.gain.disconnect();row.pan.disconnect();},100);
+
     }
     chargeSound(r,p,yaw){
-      const ctx=this.ctx,E=root.ShiftEngine,h=r.players[0],mode=h.chargeMode;
+      const ctx=this.ctx,E=root.ShiftEngine,h=r.players[0];
+      const {mode,at}=h.chargeCue??{mode:h.chargeMode,at:null};
       const clips={dash:[1],rocket:[2],breach:[2,5],climb:[3],drop:[3],blade:[4]};
       const dx=h.x-p.x,dz=h.z-p.z,dy=E.floorY(r.terrain,h)-E.floorY(r.terrain,p);
       const d=Math.hypot(dx,dz,dy),bank=this.tracks.get("powers")?.buffer;
-      if(this.charge?.mode!==mode||d>20)this.stopCharge();
-      if(!bank||!clips[mode]||d>20)return;
-      if(!this.charge){
-        const pan=ctx.createStereoPanner(),gain=ctx.createGain(),sources=[];
-        gain.gain.value=0;gain.connect(pan);pan.connect(this.effectsBus);
+      const fresh=this.lastCharge?.at!==at||this.lastCharge?.mode!==mode;
+      if(fresh){
+        if(!bank)return;
+        this.lastCharge={mode,at};
+        this.stopCharge();
+        if(!clips[mode]||d>20||(at!=null&&r.time-at>.5))return;
+        const pan=ctx.createStereoPanner(),gain=ctx.createGain(),fade=ctx.createGain();
+        const now=ctx.currentTime,seconds=.5;
+        gain.gain.value=0;gain.connect(fade);fade.connect(pan);pan.connect(this.effectsBus);
+        fade.gain.setValueAtTime(1,now+seconds-.04);
+        fade.gain.linearRampToValueAtTime(0,now+seconds);
+        const row=this.charge={mode,gain,pan,fade,sources:[],pending:clips[mode].length};
         for(const i of clips[mode]){
-          const s=ctx.createBufferSource();s.buffer=bank;s.loop=true;
-          s.loopStart=i*1.25;s.loopEnd=s.loopStart+[0,.76,.93,1.09,.96,.66][i];
-          s.playbackRate.value=mode==="drop"?1.43:mode==="blade"?.88:1;
-          s.connect(gain);s.start(ctx.currentTime,s.loopStart);sources.push(s);
+          const s=ctx.createBufferSource(),rate=mode==="drop"?1.43:mode==="blade"?.88:1;
+          // The targeting click is near the end of its slot. Both breach layers share one onset.
+          const offset=i*1.25+(i===2?.41:0);
+          s.buffer=bank;s.loop=false;s.playbackRate.value=rate;
+          s.connect(gain);row.sources.push(s);
+          s.onended=()=>{
+            s.disconnect();
+            if(--row.pending)return;
+            gain.disconnect();fade.disconnect();pan.disconnect();
+            if(this.charge===row)this.charge=null;
+          };
+          s.start(now,offset,seconds*rate);
         }
-        this.charge={mode,gain,pan,sources};
       }
+      if(!this.charge)return;
+      if(d>20){this.stopCharge();return;}
       const boost=r.chaseTarget!=null&&(p.id===0||p.id===r.chaseTarget)?1.15:1;
       this.charge.pan.pan.setTargetAtTime(.83*(dx*Math.cos(yaw)-dz*Math.sin(yaw))/Math.max(.5,d),ctx.currentTime,.03);
       this.charge.gain.gain.setTargetAtTime(.67*(1-.82*d/20)*boost,ctx.currentTime,.025);

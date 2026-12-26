@@ -2150,7 +2150,7 @@
     const hunter=round.players[0],survivors=round.players.slice(1);
     if(round.webAreas.length)round.webAreas=round.webAreas.filter(area=>area.until>round.time);
     if(round.webThreads.length)round.webThreads=round.webThreads.filter(thread=>round.time-thread[5]<20);
-    const startX=hunter.x,startZ=hunter.z;
+    const startX=hunter.x,startZ=hunter.z,priorCharge=hunter.chargeMode;
     if(hunter.blade)endPrinceLocks(round,hunter);
     if(hunter.followupUntil&&round.time>=hunter.followupUntil)finishPulseSeries(round,hunter,false,hunter.followupUntil);
     // Resolve the survivor's dodge before the controller or any projectile can hit this tick.
@@ -2163,6 +2163,7 @@
       solid=obstacles(round,floorLevel(p));
       p.gaitBlend=Math.max(0,(p.gaitBlend??0)-dt*4.8);
       p.running=false;
+      const wasLighting=p.item?.mode==="flashlight";
       if(p.item)p.item.mode="";
       if(p.fall>0){
         if(p.blade){p.blade.aim=0;p.blade.queued=false;}
@@ -2285,7 +2286,10 @@
       const itemWork=selectedItem&&selectedItem.type!=="flashlight"?selectedItem:null;
       const action=itemWork??normalAction;
       if(p.item){
-        if(selectedItem?.type==="flashlight"&&!(action&&(action.hold||fresh))&&!input.brush)updateFlashlight(round,p,dt);
+        if(selectedItem?.type==="flashlight"&&!(action&&(action.hold||fresh))&&!input.brush){
+          if(!wasLighting)event(round,"torchClick",{a:p.id,x:p.x,z:p.z,y:floorY(round.terrain,p)});
+          updateFlashlight(round,p,dt);
+        }
         else p.item.focus=0;
       }
       if(action&&(action.hold||fresh)){
@@ -2343,6 +2347,9 @@
     }
     if(hunter.blade?.mode==="hand"&&hunter.blade.rare&&
       (hunter.action||hunter.pickup||hunter.vault||hunter.perkTravel||hunter.stun))hunter.blade.rare=false;
+    // Keep the edge across network snapshots, even if a quick release is coalesced.
+    if(hunter.chargeMode&&hunter.chargeMode!==priorCharge)
+      hunter.chargeCue={mode:hunter.chargeMode,at:round.time};
     advancePrince(round,dt);
     if(round.rockets.length)advanceRockets(round,dt);
     const previousTarget=round.chaseTarget;
